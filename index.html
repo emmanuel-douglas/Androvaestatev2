@@ -18,7 +18,7 @@
 <a class="icon-btn" href="#/messages" aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="badge" data-unread hidden></span></a>
 <button type="button" class="icon-btn" id="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div></div></header>
-<dialog class="drawer" id="drawer" aria-label="Menu"><div class="drawer-inner"><div class="head"><span class="logo">Androva Estate</span><button type="button" class="icon-btn" data-close aria-label="Close menu">&#10005;</button></div><nav aria-label="Side"><ul><li><a href="#/home">Home</a></li><li><a href="#/explore">Explore properties</a></li><li><a href="#/explore?category=Houses">Houses</a></li><li><a href="#/explore?category=Apartments">Apartments</a></li><li><a href="#/explore?category=Land">Land</a></li><li><a href="#/explore?category=Shops">Shops</a></li><li><a href="#/community">Community</a></li><li><a href="#/messages">Messages <span class="badge" data-unread hidden></span></a></li><li><a href="#/profile">Profile</a></li><li><a href="#/dashboard">Landlord dashboard</a></li><li><a href="#/add">Add property</a></li><li><a href="#/about">About</a></li><li><a href="#/contact">Contact</a></li><li><a href="#/privacy">Privacy policy</a></li><li><a href="#/terms">Terms and conditions</a></li><li><a href="#/signin">Sign in</a></li><li><a href="#/register">Register</a></li></ul></nav></div></dialog>
+<dialog class="drawer" id="drawer" aria-label="Menu"><div class="drawer-inner"><div class="head"><span class="logo">Androva Estate</span><button type="button" class="icon-btn" data-close aria-label="Close menu">&#10005;</button></div><nav aria-label="Side"><ul><li><a href="#/home">Home</a></li><li><a href="#/explore">Explore properties</a></li><li><a href="#/explore?category=Houses">Houses</a></li><li><a href="#/explore?category=Apartments">Apartments</a></li><li><a href="#/explore?category=Land">Land</a></li><li><a href="#/explore?category=Shops">Shops</a></li><li><a href="#/community">Community</a></li><li><a href="#/messages">Messages <span class="badge" data-unread hidden></span></a></li><li><a href="#/saved">Saved properties</a></li><li><a href="#/viewings">My viewings</a></li><li><a href="#/profile">Profile</a></li><li><a href="#/dashboard">Landlord dashboard</a></li><li><a href="#/add">Add property</a></li><li><a href="#/about">About</a></li><li><a href="#/contact">Contact</a></li><li><a href="#/privacy">Privacy policy</a></li><li><a href="#/terms">Terms and conditions</a></li><li><a href="#/signin">Sign in</a></li><li><a href="#/register">Register</a></li></ul></nav></div></dialog>
 <main id="main" tabindex="-1">
 <noscript><p>Androva Estate needs JavaScript to show listings.</p></noscript>
 <section class="view " id="view-home" hidden>
@@ -72,7 +72,7 @@
 </section>
 <section class="view wrap page" id="view-explore" hidden>
 <h1>Explore properties</h1>
-<div class="cats compact" data-cats></div>
+<div class="chips" id="chips" role="group" aria-label="Quick category"><button type="button" data-chip="">All</button><button type="button" data-chip="Houses">Houses</button><button type="button" data-chip="Apartments">Apartments</button><button type="button" data-chip="Land">Land</button><button type="button" data-chip="Shops">Shops</button></div>
 <form class="filters" id="filters">
   <div class="field wide"><label for="q">Location or keyword</label><input id="q" name="q" type="search" ><p class="error" id="err-q"></p></div>
   <details id="adv"><summary>Filters and sorting</summary><div class="form-grid">
@@ -106,10 +106,11 @@
 <h1 id="form-title">Add property</h1>
 <p class="notice">Demo publishing: your listing appears immediately, is not saved permanently, and disappears when you reload.</p>
 <form id="property-form" class="panel form-grid" novalidate>
+<h2 class="wide">Property information</h2>
 <div class="field wide"><label for="f-title">Property title</label><input id="f-title" name="f-title" type="text" maxlength="90"><p class="error" id="err-f-title"></p></div>
 <div class="field "><label for="f-category">Category</label><select id="f-category"><option value="">Choose</option><option>Houses</option><option>Apartments</option><option>Land</option><option>Shops</option></select><p class="error" id="err-f-category"></p></div>
 <div class="field "><label for="f-listing">Rent or Buy</label><select id="f-listing"><option value="">Choose</option><option>Rent</option><option>Buy</option></select><p class="error" id="err-f-listing"></p></div>
-<div class="field "><label for="f-price">Price</label><input id="f-price" name="f-price" type="number" min="1"><p class="error" id="err-f-price"></p></div>
+<h2 class="wide">Price and details</h2><div class="field "><label for="f-price">Price</label><input id="f-price" name="f-price" type="number" min="1"><p class="error" id="err-f-price"></p></div>
 <div class="field "><label for="f-currency">Currency</label><select id="f-currency"><option value="MWK">MWK (K)</option></select><p class="error" id="err-f-currency"></p></div>
 <div class="field "><label for="f-district">District</label><select id="f-district"><option value="">Choose</option><option>Lilongwe</option><option>Kasungu</option><option>Blantyre</option><option>Mzuzu</option><option>Zomba</option></select><p class="error" id="err-f-district"></p></div>
 <div class="field "><label for="f-location">Area (not your exact address)</label><input id="f-location" name="f-location" type="text" maxlength="60"><p class="error" id="err-f-location"></p></div>
@@ -118,25 +119,28 @@
 <div class="field rooms"><label for="f-baths">Bathrooms</label><input id="f-baths" name="f-baths" type="number" min="0"><p class="error" id="err-f-baths"></p></div>
 <div class="field "><label for="f-size">Property size (square metres)</label><input id="f-size" name="f-size" type="number" min="1"><p class="error" id="err-f-size"></p></div>
 <fieldset class="wide"><legend>Amenities</legend><div class="checks" id="f-amenities"></div></fieldset>
-<div class="field "><label for="f-landlord">Landlord display name</label><input id="f-landlord" name="f-landlord" type="text" maxlength="50"><p class="error" id="err-f-landlord"></p></div>
+<h2 class="wide">Your contact information</h2><div class="field "><label for="f-landlord">Landlord display name</label><input id="f-landlord" name="f-landlord" type="text" maxlength="50"><p class="error" id="err-f-landlord"></p></div>
 <div class="field "><label for="f-phone">Contact number</label><input id="f-phone" name="f-phone" type="tel" maxlength="20"><p class="error" id="err-f-phone"></p></div>
-<p class="wide">Add exactly two JPEG or PNG photos. Both together must be 2 MB or less.</p>
+<h2 class="wide">Property photos</h2><p class="wide">Add exactly two JPEG or PNG photos. Both together must be 2 MB or less.</p>
 <div class="field "><label for="photo1">Photograph 1</label><input id="photo1" type="file" accept="image/jpeg,image/png"><img class="preview" id="prev1" alt="Preview of photograph 1" hidden><p class="error" id="err-photo1"></p></div><div class="field "><label for="photo2">Photograph 2</label><input id="photo2" type="file" accept="image/jpeg,image/png"><img class="preview" id="prev2" alt="Preview of photograph 2" hidden><p class="error" id="err-photo2"></p></div>
 <p class="wide error" id="form-status" role="alert"></p>
 <button class="btn btn-primary wide" type="submit" id="publish">Publish listing</button>
 </form>
 </section>
-<section class="view wrap page narrow" id="view-signin" hidden>
+<section class="view wrap page auth" id="view-signin" hidden>
+<div class="auth-art" data-art="villa"><p>Your next address starts with a careful search.</p></div><div><nav class="authtabs" aria-label="Account"><a href="#/signin" aria-current="page">Sign in</a><a href="#/register">Register</a></nav>
 <h1>Sign in</h1><p class="notice">Demo screen. Authentication is not connected. Do not enter a real password. Nothing is sent or stored.</p>
 <form id="signin-form" class="panel" novalidate>
 <div class="field "><label for="s-email">Email</label><input id="s-email" name="s-email" type="email" autocomplete="off"><p class="error" id="err-s-email"></p></div>
 <div class="field "><label for="s-pass">Password</label><input id="s-pass" name="s-pass" type="password" autocomplete="off"><p class="error" id="err-s-pass"></p></div>
 <button class="btn btn-primary" type="submit">Sign in</button>
 <button class="btn btn-line" type="button" data-demo-login>Continue with demo profile</button>
-<p><button type="button" class="link" id="forgot">Forgot password</button></p>
+<p><a class="link" href="#/reset">Forgot password</a></p>
 <p>No account? <a href="#/register">Register</a></p></form>
+</div>
 </section>
-<section class="view wrap page narrow" id="view-register" hidden>
+<section class="view wrap page auth" id="view-register" hidden>
+<div class="auth-art" data-art="villa"><p>Your next address starts with a careful search.</p></div><div><nav class="authtabs" aria-label="Account"><a href="#/signin">Sign in</a><a href="#/register" aria-current="page">Register</a></nav>
 <h1>Create account</h1><p class="notice">Demo screen. No account is created and nothing is stored.</p>
 <form id="register-form" class="panel" novalidate>
 <div class="field "><label for="r-name">Display name</label><input id="r-name" name="r-name" type="text" ><p class="error" id="err-r-name"></p></div>
@@ -146,6 +150,7 @@
 <div class="field"><label class="check"><input type="checkbox" id="r-terms"> I accept the <a href="#/terms">terms and conditions</a></label><p class="error" id="err-r-terms"></p></div>
 <button class="btn btn-primary" type="submit">Create account</button>
 <p>Already registered? <a href="#/signin">Sign in</a></p></form>
+</div>
 </section>
 <section class="view wrap page" id="view-messages" hidden>
 <h1>Messages</h1><p class="notice">Demo messaging. Messages stay in this browser session and are not delivered to anyone.</p>
@@ -191,6 +196,13 @@
 <section class="view wrap page" id="view-safety" hidden>
 <article class="prose"><h1>Property safety</h1><h2>Confirm independently</h2><p>Check who owns the property and ask to see documents. Ask a qualified professional when buying.</p><h2>Arrange a safe viewing</h2><p>Meet in daylight and bring someone with you.</p><h2>Protect your money</h2><p>Do not send money before appropriate verification. Get written receipts.</p><h2>Report concerns</h2><p>Report listings that look suspicious.</p></article>
 </section>
+<section class="view wrap page narrow" id="view-saved" hidden><h1>Saved properties</h1><div id="saved"></div></section>
+<section class="view wrap page narrow" id="view-viewings" hidden><h1>My viewings</h1><p class="notice">Demo tracking. Requests are not sent to anyone.</p><div id="viewings" class="stack"></div></section>
+<section class="view wrap page narrow" id="view-reset" hidden><div class="art" data-art="lock"></div><h1>Reset password</h1><p class="notice">Demo screen. No email is sent and no password is changed. Do not enter a real password.</p>
+<form id="reset-form" class="panel" novalidate>
+<div class="field"><label for="n-pass">New password</label><input id="n-pass" type="password" autocomplete="off"><p class="error" id="err-n-pass"></p></div>
+<div class="field"><label for="n-pass2">Confirm password</label><input id="n-pass2" type="password" autocomplete="off"><p class="error" id="err-n-pass2"></p></div>
+<button class="btn btn-primary" type="submit">Create new password</button></form></section>
 </main>
 <footer class="footer"><div class="wrap">
 <div><p class="logo">Androva Estate</p><p>A modern way to discover property across Malawi.</p></div>
@@ -200,6 +212,17 @@
 <nav aria-label="Account"><h2>Account</h2><a href="#/signin">Sign in</a><a href="#/register">Register</a><a href="#/dashboard">Landlord dashboard</a></nav>
 <p class="copy">© 2026 Androva Estate. Demonstration version.</p>
 </div></footer>
+<nav class="bottomnav" aria-label="Quick">
+<a href="#/home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg><span>Home</span></a>
+<a href="#/explore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm4 5-2 6-6 2 2-6z"/></svg><span>Explore</span></a>
+<a href="#/add" class="add"><b aria-hidden="true">+</b><span>Add property</span></a>
+<a href="#/saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.500C4 5 10 4 12 8c2-4 8-3 8 1.500C20 15 12 20 12 20z"/></svg><span>Saved</span></a>
+<a href="#/profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-8 15-8 16 0"/></svg><span>Profile</span></a>
+</nav>
+<dialog class="welcome" id="welcome" aria-labelledby="w-title">
+<img id="w-art" alt="Drawing of a modern house">
+<div><h2 id="w-title">Property search made simple</h2><p>Find houses, apartments, land and shops across Malawi, all in one place.</p>
+<a class="btn btn-primary" href="#/explore">Get started</a><button type="button" class="link" data-close>Skip for now</button></div></dialog>
 <dialog class="modal" id="modal" aria-label="Dialog"><div id="modal-body"></div></dialog>
 <p class="toast" id="toast" role="status"></p>
 </body>
