@@ -12,7 +12,8 @@ const state = {
   filters: { ...EMPTY_FILTERS },
   editingId: null,
   nextId: 21,
-  photos: [null, null]
+  photos: [null, null],
+  saved: new Set(['AE-002', 'AE-006'])
 };
 
 // 2. Demo property data
@@ -119,7 +120,7 @@ const drawer = $('#drawer'), modal = $('#modal'), filtersForm = $('#filters');
 
 // 5. Navigation (hash routes, so the Android back button works)
 const VIEWS = $$('.view').map(v => v.id.replace('view-', ''));
-const PROTECTED = ['dashboard', 'add', 'edit', 'messages'];
+const PROTECTED = ['dashboard', 'add', 'edit', 'messages', 'viewings'];
 
 function go(hash) {
   if (location.hash === hash) route();
@@ -128,7 +129,7 @@ function go(hash) {
 
 function showView(name) {
   VIEWS.forEach(v => { $('#view-' + v).hidden = v !== name; });
-  $$('.topnav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#/' + name));
+  $$('.topnav a, .bottomnav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#/' + name));
 }
 
 let lastView = '';
@@ -140,6 +141,7 @@ function route() {
   let view = name === 'edit' ? 'add' : (VIEWS.includes(name || 'home') ? name || 'home' : 'home');
   if (drawer.open) drawer.close();
   if (modal.open) modal.close();
+  if ($('#welcome').open) $('#welcome').close();
   if (!state.signedIn && PROTECTED.includes(name)) {
     showView('signin');
     toast('Sign in (demo) to continue.');
@@ -157,6 +159,8 @@ function route() {
   if (view === 'dashboard') renderDashboard();
   if (view === 'home') renderHome();
   if (view === 'messages') showMessages(id);
+  if (view === 'saved') renderSaved();
+  if (view === 'viewings') renderViewings();
   showView(view);
   updateSlideTimer();
   const target = params.get('to') && document.getElementById(params.get('to'));
@@ -232,17 +236,30 @@ const money = n => 'K' + Number(n).toLocaleString('en-US');
 const priceText = p => money(p.price) + (p.listingType === 'Rent' ? ' / month' : '');
 const find = id => properties.find(p => p.id === id);
 
-function specsText(p) {
+const ICONS = {
+  heart: 'M12 20S4 15 4 9.5C4 5 10 4 12 8c2-4 8-3 8 1.5C20 15 12 20 12 20z',
+  bed: 'M3 18V7m0 7h18v4M7 11h.01M11 14v-4h7a3 3 0 0 1 3 3v1',
+  bath: 'M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM7 12V6a2 2 0 0 1 4 0',
+  size: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'
+};
+const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+function saveButton(id) {
+  const on = state.saved.has(id);
+  return `<button type="button" class="save" data-save="${id}" aria-pressed="${on}" aria-label="${on ? 'Remove from saved' : 'Save property'}">${icon('heart')}</button>`;
+}
+function specPills(p) {
   const rooms = p.category === 'Houses' || p.category === 'Apartments';
-  return (rooms ? `${p.bedrooms} bed, ${p.bathrooms} bath, ` : '') + `${p.size.toLocaleString()} m²`;
+  const items = [...(rooms ? [['bed', p.bedrooms + ' bed'], ['bath', p.bathrooms + ' bath']] : []), ['size', p.size.toLocaleString() + ' m²']];
+  return `<div class="pills">${items.map(([i, t]) => `<span>${icon(i)}${t}</span>`).join('')}</div>`;
 }
 function renderPropertyCard(p) {
   return `<article class="card">
+    ${saveButton(p.id)}
     <img class="card-img" src="${esc(photo(p))}" alt="${esc(p.title)}" loading="lazy" width="600" height="450">
     <div class="card-body">
       <div class="tags">${p.featured ? '<span class="tag feat">Featured</span>' : ''}<span class="tag">${esc(p.category)}</span><span class="tag">${p.listingType}</span></div>
       <h3>${esc(p.title)}</h3><p class="price">${priceText(p)}</p>
-      <p>${esc(p.location)}, ${esc(p.district)}</p><p class="muted">${specsText(p)}</p>
+      <p>${esc(p.location)}, ${esc(p.district)}</p>${specPills(p)}
       <p class="muted">Published ${updateRelativeTime(p.createdAt)}</p>
       <a class="cover" href="#/property/${p.id}">View details</a>
     </div></article>`;
@@ -294,6 +311,7 @@ function renderProperties() {
   $('#results').innerHTML = list.length ? list.map(renderPropertyCard).join('')
     : '<div class="empty"><h2>No properties match</h2><p>Widen the price range or select “Clear filters”.</p></div>';
   renderCategories();
+  $$('[data-chip]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.chip === state.filters.category)));
 }
 
 // 9. Property details
@@ -319,11 +337,12 @@ function renderPropertyDetails(id) {
   ];
   const own = l.id === ME;
   const contact = own ? `<a class="btn btn-line" href="#/edit/${p.id}">Edit your listing</a>`
-    : `<button type="button" class="btn btn-primary" data-message="${p.id}">Message landlord</button>`;
+    : `<div class="actions"><button type="button" class="btn btn-primary" data-message="${p.id}">Message landlord</button><button type="button" class="btn btn-dark" data-view="${p.id}">Request viewing</button></div>`;
   el.innerHTML = `
     <p><button type="button" class="btn btn-line" data-back>Back</button></p>
     <div class="tags">${p.featured ? '<span class="tag feat">Featured</span>' : ''}<span class="tag">${esc(p.category)}</span><span class="tag">For ${p.listingType === 'Rent' ? 'rent' : 'sale'}</span><span class="tag">Demo listing</span></div>
-    <h1>${esc(p.title)}</h1><p>${esc(p.location)}, ${esc(p.district)}. Reference ${p.id}</p>
+    <h1>${esc(p.title)}</h1><p class="price">${priceText(p)}</p><p>${esc(p.location)}, ${esc(p.district)}. Reference ${p.id}</p>
+    <div class="quick">${specPills(p)}<div>${saveButton(p.id)}<button type="button" class="btn btn-line" data-share="${p.id}">Share</button></div></div>
     <div class="detail"><div class="col">
       <div class="gallery">
         <button type="button" class="zoom" id="zoom" aria-label="Enlarge image"><img class="main" id="g-main" src="${esc(photo(p))}" alt="${esc(p.title)}, image 1"></button>
@@ -342,7 +361,7 @@ function renderPropertyDetails(id) {
       ${box('Contact', `<p>${p.phone ? `Number entered for this demo: ${esc(p.phone)}. Calling is disabled.` : 'No telephone number is published for this demo listing.'}</p><p>Never send money before verifying the property.</p>${contact}`)}
       ${box('Stay safe', '<ul><li>Confirm details independently.</li><li>Arrange a safe viewing.</li><li>Do not pay before verification.</li><li>Report suspicious listings.</li></ul><p>Listing information should be accurate and transparent.</p><button type="button" class="btn btn-line" data-report="listing">Report listing</button>')}
     </div></div>
-    ${own ? '' : `<div class="contact-bar"><button type="button" class="btn btn-primary" data-message="${p.id}">Message landlord</button></div>`}
+    ${own ? '' : `<div class="contact-bar"><button type="button" class="btn btn-primary" data-message="${p.id}">Message landlord</button><button type="button" class="btn btn-dark" data-view="${p.id}">Request viewing</button></div>`}
     <section class="block"><h2>Similar properties</h2><div class="grid">${similarTo(p).map(renderPropertyCard).join('') || '<p>No similar demo listings yet.</p>'}</div></section>`;
 
   let current = 0;
@@ -395,12 +414,15 @@ function renderProfile() {
     el.innerHTML = '<div class="empty"><h1>You are signed out</h1><p><a class="btn btn-primary" href="#/signin">Sign in</a></p></div>';
     return;
   }
-  el.innerHTML = `<div class="stack"><div class="person"><span class="avatar">${initials(state.user.name)}</span><div><h1>${esc(state.user.name)}</h1><p>Demo account. Authentication is not connected.</p></div></div>
-    <div class="actions"><a class="btn btn-primary" href="#/add">Add property</a><a class="btn btn-line" href="#/dashboard">Landlord dashboard</a><a class="btn btn-line" href="#/messages">Messages <span class="badge" data-unread hidden></span></a></div>
+  const quick = [['dashboard', 'My listings', myProperties().length], ['saved', 'Saved', state.saved.size], ['viewings', 'Viewings', viewings.filter(v => v.userId === ME).length], ['messages', 'Messages', conversations.length]];
+  const menu = [['add', 'Add property'], ['dashboard', 'Landlord dashboard'], ['saved', 'Saved properties'], ['viewings', 'My viewings'], ['messages', 'Messages'], ['safety', 'Property safety'], ['contact', 'Help and support'], ['privacy', 'Privacy policy'], ['terms', 'Terms and conditions']];
+  el.innerHTML = `<div class="stack"><div class="profile-head"><span class="avatar">${initials(state.user.name)}</span><div><h1>${esc(state.user.name)}</h1><p>${esc(state.user.email)}<br>Demo account</p></div></div>
+    <div class="quicklinks">${quick.map(([h, t, n]) => `<a href="#/${h}"><strong>${n}</strong>${t}</a>`).join('')}</div>
+    <ul class="menulist">${menu.map(([h, t]) => `<li><a href="#/${h}">${t}<span aria-hidden="true">&#8250;</span></a></li>`).join('')}</ul>
     ${box('Personal information', dlist([['Display name', state.user.name], ['Email', state.user.email], ['Status', 'Demo']]))}
     ${box('My listings', listingRows(myProperties()))}
     ${box('Account settings', '<form id="settings" class="form-grid"><div class="field"><label for="p-name">Display name</label><input id="p-name" maxlength="50"></div><button class="btn btn-line" type="submit">Update for this session</button></form>')}
-    ${box('Help and support', '<p><a href="#/safety">Property safety</a> and <a href="#/contact">Contact</a></p><button type="button" class="btn btn-line" id="signout">Sign out</button>')}</div>`;
+    <button type="button" class="btn btn-line" id="signout">Sign out</button></div>`;
   $('#p-name').value = state.user.name;
   $('#settings').addEventListener('submit', e => {
     e.preventDefault();
@@ -420,6 +442,7 @@ function renderDashboard() {
     <div class="actions"><a class="btn btn-primary" href="#/add">Add property</a><a class="btn btn-line" href="#/messages">Messages <span class="badge" data-unread hidden></span></a></div>
     <div class="stats">${stats.map(([k, v]) => `<div class="panel">${k}<strong>${v}</strong></div>`).join('')}</div>
     ${box('Listing performance (demo views)', mine.map(p => `<div class="bar"><span>${p.id}</span><span><i style="width:${p.views / max * 100}%"></i></span><span>${p.views}</span></div>`).join('') || '<p>No data yet.</p>')}
+    ${box('Viewing requests', viewings.filter(v => find(v.propertyId)?.landlord.id === ME).map(v => `<div class="row"><div><strong>${esc(v.name)}</strong><br>${esc(find(v.propertyId).title)}: ${esc(v.date)}, ${esc(v.time)}</div></div>`).join('') || '<p>No viewing requests yet.</p>')}
     ${box('Customer enquiries', enquiries.map(c => `<div class="row"><div><strong>${esc(c.participantName)}</strong>${c.unreadCount ? ` <span class="badge">${c.unreadCount}</span>` : ''}<br>${esc(find(c.propertyId)?.title)}: ${esc(c.lastMessage)}</div><a class="btn btn-line" href="#/messages/${c.id}">Open conversation</a></div>`).join('') || '<p>No enquiries yet.</p>')}
     ${box('My properties', listingRows(sortProperties(mine, 'new')))}
     ${box('Account information', dlist([['Name', state.user.name], ['Email', state.user.email], ['Verification', 'Not verified (demo)']]))}</div>`;
@@ -430,8 +453,99 @@ function removeProperty(id) {
     const i = properties.findIndex(p => p.id === id);
     if (i > -1) properties.splice(i, 1);
     for (let n = conversations.length - 1; n >= 0; n--) if (conversations[n].propertyId === id) conversations.splice(n, 1);
+    state.saved.delete(id);
+    for (let n = viewings.length - 1; n >= 0; n--) if (viewings[n].propertyId === id) viewings.splice(n, 1);
     updateUnreadCount(); renderCategories(); route(); toast('Listing removed.');
   });
+}
+
+// Saved properties, viewing requests and empty states
+const EMPTY_ART = {
+  heart: ICONS.heart,
+  calendar: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',
+  lock: 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3M12 15v2'
+};
+const drawing = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMPTY_ART[name]}"/></svg>`;
+const emptyState = (name, title, text) => `<div class="empty"><div class="art">${drawing(name)}</div><h2>${title}</h2><p>${text}</p><a class="btn btn-primary" href="#/explore">Explore properties</a></div>`;
+
+const viewings = [
+  { id: 'v1', userId: ME, name: 'Demo User', propertyId: 'AE-002', date: '2027-01-09', time: '10:00', note: '', createdAt: daysAgo(1) },
+  { id: 'v2', userId: 'C-1', name: 'Demo Customer One', propertyId: 'AE-001', date: '2027-01-12', time: '14:00', note: '', createdAt: daysAgo(0, 4) }
+];
+
+function renderSaved() {
+  const list = properties.filter(p => state.saved.has(p.id));
+  $('#saved').innerHTML = list.length ? `<p class="banner">${icon('heart')}<span><strong>You have ${list.length} saved ${list.length === 1 ? 'property' : 'properties'}</strong><br>Saved for this session only.</span></p>
+    <div class="stack">${list.map(p => `<article class="saved-row"><img src="${esc(photo(p))}" alt="">
+      <div><h3><a href="#/property/${p.id}">${esc(p.title)}</a></h3><span class="muted">${esc(p.location)}, ${esc(p.district)}</span><p class="price">${priceText(p)}</p></div>${saveButton(p.id)}</article>`).join('')}</div>`
+    : emptyState('heart', 'No saved properties', 'Tap the heart on a property to keep it here.');
+}
+function toggleSave(id) {
+  state.saved.has(id) ? state.saved.delete(id) : state.saved.add(id);
+  const on = state.saved.has(id);
+  $$(`[data-save="${id}"]`).forEach(b => { b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Remove from saved' : 'Save property'); });
+  if (!$('#view-saved').hidden) renderSaved();
+  toast(on ? 'Property saved for this session.' : 'Removed from saved.');
+}
+function renderViewings() {
+  const mine = viewings.filter(v => v.userId === ME);
+  $('#viewings').innerHTML = mine.map(v => {
+    const p = find(v.propertyId);
+    const steps = [['Request saved', fmtDate(v.createdAt) + ' (demo, not sent)'], ['Landlord confirms', 'Waiting'], ['View the property', `Requested: ${v.date}, ${v.time}`], ['Make your decision', 'Verify before paying anything']];
+    return `<section class="panel"><p class="track-head"><strong>${esc(p.title)}</strong><br>Reference ${p.id}, ${priceText(p)}</p>
+      <ol class="steps">${steps.map(([t, d], i) => `<li class="${i ? '' : 'done'}"><strong>${t}</strong><span>${esc(d)}</span></li>`).join('')}</ol>
+      <div class="actions"><a class="btn btn-line" href="#/property/${p.id}">View property</a><button type="button" class="btn btn-line" data-cancel="${v.id}">Cancel request</button></div></section>`;
+  }).join('') || emptyState('calendar', 'No viewings yet', 'Open a property and choose “Request viewing”.');
+}
+function viewingForm(id) {
+  if (!state.signedIn) { toast('Sign in (demo) to request a viewing.'); go('#/signin'); return; }
+  const today = new Date().toLocaleDateString('en-CA');
+  openModal(`<h2>Request a viewing</h2><p>${esc(find(id).title)}. Demo only, nothing is sent.</p>
+    <div class="field"><label for="v-date">Date</label><input id="v-date" type="date" min="${today}"><p class="error" id="err-v-date"></p></div>
+    <div class="field"><label for="v-time">Time</label><input id="v-time" type="time"><p class="error" id="err-v-time"></p></div>
+    <div class="field"><label for="v-note">Note (optional)</label><textarea id="v-note" rows="3" maxlength="300"></textarea></div>
+    <div class="actions"><button type="button" class="btn btn-primary" data-send-view="${id}">Save request</button><button type="button" class="btn btn-line" data-close>Cancel</button></div>`);
+}
+function saveViewing(id) {
+  const today = new Date().toLocaleDateString('en-CA');
+  if (!check([['v-date', val('v-date') >= today, 'Choose today or a later date.'], ['v-time', val('v-time'), 'Choose a time.']])) return;
+  viewings.push({ id: 'v' + Date.now(), userId: ME, name: state.user.name, propertyId: id, date: val('v-date'), time: val('v-time'), note: val('v-note'), createdAt: new Date().toISOString() });
+  modal.close(); toast('Viewing request saved (demo).'); go('#/viewings');
+}
+function shareProperty(id) {
+  const data = { title: find(id).title, url: location.href };
+  if (navigator.share) navigator.share(data).catch(() => {});
+  else openModal(`<h2>Share this property</h2><p>Reference ${id}</p><input readonly value="${esc(data.url)}" aria-label="Page link"><p><button type="button" class="btn btn-line" data-close>Close</button></p>`);
+}
+function initExtras() {
+  $$('input[type=password]').forEach(input => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'link'; b.textContent = 'Show password';
+    b.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide password' : 'Show password';
+    });
+    input.after(b);
+  });
+  $$('[data-art]').forEach(el => {
+    if (el.dataset.art === 'lock') el.innerHTML = drawing('lock');
+    else el.style.backgroundImage = `url("${art('villa', '#9bb0a0')}")`;
+  });
+  $$('[data-chip]').forEach(b => b.addEventListener('click', () => {
+    state.filters.category = b.dataset.chip; syncFilterForm(); renderProperties();
+  }));
+  $('#reset-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const pass = $('#n-pass').value;
+    if (!check([['n-pass', pass.length >= 8, 'Use at least 8 characters.'], ['n-pass2', pass === $('#n-pass2').value, 'Passwords do not match.']])) return;
+    e.target.reset(); toast('Form is valid. No password was changed (demo).'); go('#/signin');
+  });
+}
+/* First screen on phones. It runs after route(), which closes any open dialog. */
+function showWelcome() {
+  if (location.hash || !window.matchMedia('(max-width: 768px)').matches) return;
+  $('#w-art').src = art('home', '#c9b79c');
+  $('#welcome').showModal();
 }
 
 // 12. Property submission
@@ -632,7 +746,7 @@ function renderConversations() {
     <span class="line">${esc(find(c.propertyId)?.title)}</span>
     <span class="line muted">${c.blocked ? 'Blocked' : esc(c.lastMessage || 'No messages yet')}</span>
     <span class="line muted">${updateRelativeTime(c.lastMessageAt)}</span></div></a></li>`).join('')
-    || '<li class="empty">No conversations here.</li>';
+    || '<li class="empty">No conversations here. Message a landlord from a property page.</li>';
 }
 
 // Message rendering
@@ -771,6 +885,13 @@ function initEvents() {
     if (t.matches('[data-close]')) t.closest('dialog').close();
     if (t.closest('.drawer') && t.matches('a')) drawer.close();
     if (t.matches('[data-back]')) history.length > 1 ? history.back() : go('#/explore');
+    if (t.dataset.save) toggleSave(t.dataset.save);
+    if (t.dataset.view) viewingForm(t.dataset.view);
+    if (t.dataset.sendView) saveViewing(t.dataset.sendView);
+    if (t.dataset.share) shareProperty(t.dataset.share);
+    if (t.dataset.cancel) askConfirm('Cancel this viewing request?', 'Cancel request', () => {
+      viewings.splice(viewings.findIndex(v => v.id === t.dataset.cancel), 1); renderViewings();
+    });
     if (t.dataset.message) createPropertyConversation(t.dataset.message);
     if (t.dataset.remove) removeProperty(t.dataset.remove);
     if (t.dataset.report) reportForm(t.dataset.report);
@@ -810,7 +931,6 @@ function initEvents() {
     e.target.reset(); state.signedIn = true; updateUnreadCount();
     toast('Demo sign-in only. No account was checked.'); go('#/profile');
   });
-  $('#forgot').addEventListener('click', () => toast('Password reset is not connected in this demo.'));
   $('#register-form').addEventListener('submit', e => {
     e.preventDefault();
     const pass = $('#r-pass').value;
@@ -830,10 +950,12 @@ function initEvents() {
 function init() {
   initEvents();
   initMessaging();
+  initExtras();
   renderCommunity();
   renderCategories();
   initHero();
   updateUnreadCount();
   route();
+  showWelcome();
 }
 init();
