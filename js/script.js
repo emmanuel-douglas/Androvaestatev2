@@ -81,9 +81,9 @@ const properties = ROWS.map((r, i) => {
 const HERO_IMAGES = [
   { url: 'hero1.webp', alt: 'Modern luxury house exterior', position: 'center', sky: '#8fa9b8', kind: 'villa' },
   { url: 'hero2.webp', alt: 'Contemporary African family home', position: 'center', sky: '#c9b79c', kind: 'home' },
-  { url: 'hero4.webp', alt: 'Modern apartment building', position: 'center', sky: '#9bb0c1', kind: 'block' },
-  { url: 'hero5.webp', alt: 'Architectural villa with a garden', position: 'center bottom', sky: '#a9bfa9', kind: 'villa' },
-  { url: 'hero3.webp', alt: 'Bright contemporary living room', position: 'center', sky: '#d8cfbf', kind: 'room' },
+  { url: 'hero3.webp', alt: 'Modern apartment building', position: 'center', sky: '#9bb0c1', kind: 'block' },
+  { url: 'hero4.webp', alt: 'Architectural villa with a garden', position: 'center bottom', sky: '#a9bfa9', kind: 'villa' },
+  { url: 'hero5.webp', alt: 'Bright contemporary living room', position: 'center', sky: '#d8cfbf', kind: 'room' },
   { url: 'hero6.webp', alt: 'Modern house at sunset', position: 'center', sky: '#d98e6a', kind: 'home' },
   { url: 'hero7.webp', alt: 'Landscaped residential property', position: 'center bottom', sky: '#9fc0c4', kind: 'home' },
   { url: 'hero8.webp', alt: 'Modern apartment interior', position: 'center', sky: '#bfc3bd', kind: 'room' },
