@@ -102,7 +102,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:600}
 /* 11. Property cards */
 .card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;min-width:0}
 .card:hover{border-color:var(--brand-sage)}
-.card-img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--brand-sage)}
+.card-img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--brand-sage)}
 .card-body{padding:1rem;display:flex;flex-direction:column;gap:.3rem}
 .card-body p,.card-body h3{margin:0}
 .price{font-size:1.35rem;font-weight:800}
@@ -428,6 +428,25 @@ input[type=file]{padding:1.25rem .75rem !important;border:2px dashed var(--brand
 }
 @media (max-width:360px){
   #view-categories .cat{display:flex;flex-direction:column;align-items:center;text-align:center}
+}
+
+/* Small property grid on phones: photo, name and price. Tap a card for the full details. */
+@media (max-width:768px){
+  :is(#recent,#results,#detail .grid){grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+  :is(#recent,#results,#detail .grid)>.card{border-radius:12px}
+  :is(#recent,#results,#detail .grid) .card-img{aspect-ratio:1}
+  :is(#recent,#results,#detail .grid) .card-body{padding:.4rem;gap:.15rem}
+  :is(#recent,#results,#detail .grid) .card-body :is(.tags,.pills,p:not(.price)){display:none}
+  :is(#recent,#results,#detail .grid) h3{font-size:.75rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  :is(#recent,#results,#detail .grid) .price{font-size:.78rem;line-height:1.3}
+  :is(#recent,#results,#detail .grid) a.cover{font-size:0;height:0}
+  :is(#recent,#results,#detail .grid)>.card:focus-within{outline:3px solid var(--brand-deep)}
+  :is(#recent,#results,#detail .grid)>.card>.save{top:0;right:0;width:44px;height:44px;background:transparent;border:0}
+  :is(#recent,#results,#detail .grid)>.card>.save svg{box-sizing:content-box;width:16px;height:16px;padding:6px;border-radius:50%;background:var(--surface)}
+  #results>.empty{grid-column:1/-1}
+}
+@media (max-width:340px){
+  :is(#recent,#results,#detail .grid){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 /* 20. Accessibility and reduced motion */
