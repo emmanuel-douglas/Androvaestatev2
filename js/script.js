@@ -160,8 +160,10 @@ function route() {
   if (view === 'home') renderHome();
   if (view === 'messages') showMessages(id);
   if (view === 'saved') renderSaved();
+  if (view === 'categories') renderCategories();
   if (view === 'viewings') renderViewings();
   showView(view);
+  document.body.dataset.view = view;
   updateSlideTimer();
   const target = params.get('to') && document.getElementById(params.get('to'));
   if (target) target.scrollIntoView();
@@ -242,6 +244,19 @@ const ICONS = {
   bath: 'M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM7 12V6a2 2 0 0 1 4 0',
   size: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'
 };
+ICONS.share = 'M16 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0zM3 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0zM16 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0zM8 11l8-4M8 13l8 4';
+Object.assign(ICONS, {
+  home: 'M3 11 12 4l9 7M5 10v10h14V10',
+  calendar: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',
+  chat: 'M4 5h16v11H9l-5 4z',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-8 15-8 16 0',
+  plus: 'M12 5v14M5 12h14',
+  shield: 'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM9 12l2 2 4-4',
+  help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-1 .5-1 1-1 2M12 17h.01',
+  page: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7',
+  gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6'
+});
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 function saveButton(id) {
   const on = state.saved.has(id);
@@ -274,6 +289,7 @@ function renderCategories() {
   });
 }
 function renderHome() {
+  $('#hello-name').textContent = state.signedIn ? state.user.name.split(' ')[0] : 'there';
   renderCategories();
   const newest = sortProperties(properties, 'new');
   $('#featured').innerHTML = newest.filter(p => p.featured).slice(0, 3).map(renderPropertyCard).join('');
@@ -337,19 +353,26 @@ function renderPropertyDetails(id) {
   ];
   const own = l.id === ME;
   const contact = own ? `<a class="btn btn-line" href="#/edit/${p.id}">Edit your listing</a>`
-    : `<div class="actions"><button type="button" class="btn btn-primary" data-message="${p.id}">Message landlord</button><button type="button" class="btn btn-dark" data-view="${p.id}">Request viewing</button></div>`;
+    : `<div class="actions"><button type="button" class="btn btn-primary" data-message="${p.id}">Contact landlord</button><button type="button" class="btn btn-dark" data-view="${p.id}">Request viewing</button></div>`;
   el.innerHTML = `
-    <p><button type="button" class="btn btn-line" data-back>Back</button></p>
-    <div class="tags">${p.featured ? '<span class="tag feat">Featured</span>' : ''}<span class="tag">${esc(p.category)}</span><span class="tag">For ${p.listingType === 'Rent' ? 'rent' : 'sale'}</span><span class="tag">Demo listing</span></div>
-    <h1>${esc(p.title)}</h1><p class="price">${priceText(p)}</p><p>${esc(p.location)}, ${esc(p.district)}. Reference ${p.id}</p>
-    <div class="quick">${specPills(p)}<div>${saveButton(p.id)}<button type="button" class="btn btn-line" data-share="${p.id}">Share</button></div></div>
+    <div class="stage">
+      <button type="button" class="zoom" id="zoom" aria-label="Enlarge image"><img class="main" id="g-main" src="${esc(photo(p))}" alt="${esc(p.title)}, image 1"></button>
+      <button type="button" class="circle back-btn" data-back aria-label="Back">&#8249;</button>
+      <div class="stage-actions">${saveButton(p.id)}<button type="button" class="circle" data-share="${p.id}" aria-label="Share property">${icon('share')}</button></div>
+      ${p.featured ? '<span class="flag">Featured</span>' : ''}
+      <span class="counter" id="g-pos">1/2</span>
+    </div>
+    <div class="sheet">
+      <div class="thumbs"><button type="button" data-step aria-label="Previous image">&#8249;</button>
+        ${[0, 1].map(n => `<button type="button" data-img="${n}" aria-current="${n === 0}" aria-label="Show image ${n + 1}"><img src="${esc(photo(p, n))}" alt="" loading="lazy"></button>`).join('')}
+        <button type="button" data-step aria-label="Next image">&#8250;</button>${p.images.length ? '' : '<span class="muted">Illustrations</span>'}</div>
+      <h1>${esc(p.title)}</h1>
+      <p>${esc(p.location)}, ${esc(p.district)}. Reference ${p.id}</p>
+      <p class="price">${priceText(p)}</p>
+      <div class="tags"><span class="tag">${esc(p.category)}</span><span class="tag">For ${p.listingType === 'Rent' ? 'rent' : 'sale'}</span><span class="tag">Demo listing</span></div>
+      ${specPills(p)}
+    </div>
     <div class="detail"><div class="col">
-      <div class="gallery">
-        <button type="button" class="zoom" id="zoom" aria-label="Enlarge image"><img class="main" id="g-main" src="${esc(photo(p))}" alt="${esc(p.title)}, image 1"></button>
-        <div class="thumbs"><button type="button" data-step aria-label="Previous image">&#8249;</button>
-          ${[0, 1].map(n => `<button type="button" data-img="${n}" aria-current="${n === 0}" aria-label="Show image ${n + 1}"><img src="${esc(photo(p, n))}" alt="" loading="lazy"></button>`).join('')}
-          <button type="button" data-step aria-label="Next image">&#8250;</button><span id="g-pos">1 of 2</span>${p.images.length ? '' : '<span class="muted">Illustrations</span>'}</div>
-      </div>
       ${box('About this property', `<p class="clamp" id="bio" style="white-space:pre-line">${esc(p.description)}</p><button type="button" class="link" id="more" aria-expanded="false">Read more</button>`)}
       ${box('Specifications', dlist(specs))}
       ${p.amenities.length ? box('Amenities', `<ul class="amen">${p.amenities.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`) : ''}
@@ -361,7 +384,7 @@ function renderPropertyDetails(id) {
       ${box('Contact', `<p>${p.phone ? `Number entered for this demo: ${esc(p.phone)}. Calling is disabled.` : 'No telephone number is published for this demo listing.'}</p><p>Never send money before verifying the property.</p>${contact}`)}
       ${box('Stay safe', '<ul><li>Confirm details independently.</li><li>Arrange a safe viewing.</li><li>Do not pay before verification.</li><li>Report suspicious listings.</li></ul><p>Listing information should be accurate and transparent.</p><button type="button" class="btn btn-line" data-report="listing">Report listing</button>')}
     </div></div>
-    ${own ? '' : `<div class="contact-bar"><button type="button" class="btn btn-primary" data-message="${p.id}">Message landlord</button><button type="button" class="btn btn-dark" data-view="${p.id}">Request viewing</button></div>`}
+    ${own ? '' : `<div class="contact-bar"><button type="button" class="btn btn-primary" data-message="${p.id}">Contact landlord</button><button type="button" class="btn btn-dark" data-view="${p.id}">Request viewing</button></div>`}
     <section class="block"><h2>Similar properties</h2><div class="grid">${similarTo(p).map(renderPropertyCard).join('') || '<p>No similar demo listings yet.</p>'}</div></section>`;
 
   let current = 0;
@@ -369,7 +392,7 @@ function renderPropertyDetails(id) {
     current = (n + 2) % 2;
     const main = $('#g-main', el);
     main.src = photo(p, current); main.alt = `${p.title}, image ${current + 1}`;
-    $('#g-pos', el).textContent = `${current + 1} of 2`;
+    $('#g-pos', el).textContent = `${current + 1}/2`;
     $$('[data-img]', el).forEach((b, i) => b.setAttribute('aria-current', String(i === current)));
   };
   $$('[data-img]', el).forEach(b => b.addEventListener('click', () => showImage(Number(b.dataset.img))));
@@ -414,15 +437,21 @@ function renderProfile() {
     el.innerHTML = '<div class="empty"><h1>You are signed out</h1><p><a class="btn btn-primary" href="#/signin">Sign in</a></p></div>';
     return;
   }
-  const quick = [['dashboard', 'My listings', myProperties().length], ['saved', 'Saved', state.saved.size], ['viewings', 'Viewings', viewings.filter(v => v.userId === ME).length], ['messages', 'Messages', conversations.length]];
-  const menu = [['add', 'Add property'], ['dashboard', 'Landlord dashboard'], ['saved', 'Saved properties'], ['viewings', 'My viewings'], ['messages', 'Messages'], ['safety', 'Property safety'], ['contact', 'Help and support'], ['privacy', 'Privacy policy'], ['terms', 'Terms and conditions']];
-  el.innerHTML = `<div class="stack"><div class="profile-head"><span class="avatar">${initials(state.user.name)}</span><div><h1>${esc(state.user.name)}</h1><p>${esc(state.user.email)}<br>Demo account</p></div></div>
-    <div class="quicklinks">${quick.map(([h, t, n]) => `<a href="#/${h}"><strong>${n}</strong>${t}</a>`).join('')}</div>
-    <ul class="menulist">${menu.map(([h, t]) => `<li><a href="#/${h}">${t}<span aria-hidden="true">&#8250;</span></a></li>`).join('')}</ul>
-    ${box('Personal information', dlist([['Display name', state.user.name], ['Email', state.user.email], ['Status', 'Demo']]))}
-    ${box('My listings', listingRows(myProperties()))}
-    ${box('Account settings', '<form id="settings" class="form-grid"><div class="field"><label for="p-name">Display name</label><input id="p-name" maxlength="50"></div><button class="btn btn-line" type="submit">Update for this session</button></form>')}
-    <button type="button" class="btn btn-line" id="signout">Sign out</button></div>`;
+  const quick = [['dashboard', 'My listings', 'home'], ['saved', 'Saved', 'heart'], ['viewings', 'Viewings', 'calendar'], ['messages', 'Messages', 'chat']];
+  const menu = [['add', 'Add property', 'plus'], ['dashboard', 'Landlord dashboard', 'home'], ['saved', 'Saved properties', 'heart'], ['viewings', 'My viewings', 'calendar'], ['messages', 'Messages', 'chat'], ['safety', 'Property safety', 'shield'], ['contact', 'Help and support', 'help'], ['privacy', 'Privacy policy', 'shield'], ['terms', 'Terms and conditions', 'page']];
+  el.innerHTML = `<div class="profile">
+    <div class="profile-head">
+      <div class="head-actions"><button type="button" class="circle" data-jump="settings" aria-label="Account settings">${icon('gear')}</button><a class="circle" href="#/messages" aria-label="Messages">${icon('chat')}<span class="badge" data-unread hidden></span></a></div>
+      <span class="avatar">${initials(state.user.name)}</span><div><h1>${esc(state.user.name)}</h1><p>${esc(state.user.email)}</p><span class="pill">Demo account</span></div></div>
+    <div class="profile-body">
+      <div class="quicklinks">${quick.map(([h, t, i]) => `<a href="#/${h}">${icon(i)}${t}</a>`).join('')}</div>
+      <ul class="menulist"><li><button type="button" data-jump="personal">${icon('user')}<span>Personal information</span><b aria-hidden="true">&#8250;</b></button></li>
+        ${menu.map(([h, t, i]) => `<li><a href="#/${h}">${icon(i)}<span>${t}</span><b aria-hidden="true">&#8250;</b></a></li>`).join('')}</ul>
+      <div id="personal">${box('Personal information', dlist([['Display name', state.user.name], ['Email', state.user.email], ['Status', 'Demo']]))}</div>
+      ${box('My listings', listingRows(myProperties()))}
+      <div id="settings-box">${box('Account settings', '<form id="settings" class="form-grid"><div class="field"><label for="p-name">Display name</label><input id="p-name" maxlength="50"></div><button class="btn btn-line" type="submit">Update for this session</button></form>')}</div>
+      <button type="button" class="btn btn-line" id="signout">Sign out</button></div></div>`;
+  $$('[data-jump]', el).forEach(b => b.addEventListener('click', () => $(b.dataset.jump === 'settings' ? '#settings-box' : '#personal').scrollIntoView()));
   $('#p-name').value = state.user.name;
   $('#settings').addEventListener('submit', e => {
     e.preventDefault();
@@ -477,13 +506,13 @@ function renderSaved() {
   const list = properties.filter(p => state.saved.has(p.id));
   $('#saved').innerHTML = list.length ? `<p class="banner">${icon('heart')}<span><strong>You have ${list.length} saved ${list.length === 1 ? 'property' : 'properties'}</strong><br>Saved for this session only.</span></p>
     <div class="stack">${list.map(p => `<article class="saved-row"><img src="${esc(photo(p))}" alt="">
-      <div><h3><a href="#/property/${p.id}">${esc(p.title)}</a></h3><span class="muted">${esc(p.location)}, ${esc(p.district)}</span><p class="price">${priceText(p)}</p></div>${saveButton(p.id)}</article>`).join('')}</div>`
+      <div><h3><a href="#/property/${p.id}">${esc(p.title)}</a></h3><span class="muted">${esc(p.location)}, ${esc(p.district)}</span><p class="price">${priceText(p)}</p></div><div>${saveButton(p.id)}<button type="button" class="circle" data-save="${p.id}" aria-label="Delete from saved">${icon('trash')}</button></div></article>`).join('')}</div>`
     : emptyState('heart', 'No saved properties', 'Tap the heart on a property to keep it here.');
 }
 function toggleSave(id) {
   state.saved.has(id) ? state.saved.delete(id) : state.saved.add(id);
   const on = state.saved.has(id);
-  $$(`[data-save="${id}"]`).forEach(b => { b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Remove from saved' : 'Save property'); });
+  $$(`.save[data-save="${id}"]`).forEach(b => { b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Remove from saved' : 'Save property'); });
   if (!$('#view-saved').hidden) renderSaved();
   toast(on ? 'Property saved for this session.' : 'Removed from saved.');
 }
@@ -492,7 +521,7 @@ function renderViewings() {
   $('#viewings').innerHTML = mine.map(v => {
     const p = find(v.propertyId);
     const steps = [['Request saved', fmtDate(v.createdAt) + ' (demo, not sent)'], ['Landlord confirms', 'Waiting'], ['View the property', `Requested: ${v.date}, ${v.time}`], ['Make your decision', 'Verify before paying anything']];
-    return `<section class="panel"><p class="track-head"><strong>${esc(p.title)}</strong><br>Reference ${p.id}, ${priceText(p)}</p>
+    return `<section class="panel"><p class="track-head"><strong>${esc(p.title)}</strong><br>Reference ${p.id}, ${priceText(p)} <button type="button" class="copy" data-copy="${p.id}">Copy</button></p>
       <ol class="steps">${steps.map(([t, d], i) => `<li class="${i ? '' : 'done'}"><strong>${t}</strong><span>${esc(d)}</span></li>`).join('')}</ol>
       <div class="actions"><a class="btn btn-line" href="#/property/${p.id}">View property</a><button type="button" class="btn btn-line" data-cancel="${v.id}">Cancel request</button></div></section>`;
   }).join('') || emptyState('calendar', 'No viewings yet', 'Open a property and choose “Request viewing”.');
@@ -527,6 +556,7 @@ function initExtras() {
     });
     input.after(b);
   });
+  $$('[data-offer]').forEach(img => { img.src = art('home', '#d9dfcc'); });
   $$('[data-art]').forEach(el => {
     if (el.dataset.art === 'lock') el.innerHTML = drawing('lock');
     else el.style.backgroundImage = `url("${art('villa', '#9bb0a0')}")`;
@@ -885,6 +915,7 @@ function initEvents() {
     if (t.matches('[data-close]')) t.closest('dialog').close();
     if (t.closest('.drawer') && t.matches('a')) drawer.close();
     if (t.matches('[data-back]')) history.length > 1 ? history.back() : go('#/explore');
+    if (t.dataset.copy) (navigator.clipboard?.writeText(t.dataset.copy) || Promise.reject()).then(() => toast('Reference copied.'), () => toast('Reference: ' + t.dataset.copy));
     if (t.dataset.save) toggleSave(t.dataset.save);
     if (t.dataset.view) viewingForm(t.dataset.view);
     if (t.dataset.sendView) saveViewing(t.dataset.sendView);
