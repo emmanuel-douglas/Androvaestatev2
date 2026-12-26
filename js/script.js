@@ -990,3 +990,88 @@ function init() {
   showWelcome();
 }
 init();
+// 17. Real Neon database connection
+async function loadRealProperties() {
+  try {
+    const response = await fetch('/api/properties');
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error('Unable to load properties');
+    }
+
+    const realProperties = data.properties.map(p => ({
+      id: String(p.id),
+      title: p.title,
+      category: p.category,
+      type: '',
+      listingType: p.listing_type,
+      price: Number(p.price),
+      currency: p.currency || 'MWK',
+      district: p.district || '',
+      location: p.location || '',
+      description: p.description || '',
+      bedrooms: Number(p.bedrooms || 0),
+      bathrooms: Number(p.bathrooms || 0),
+      size: Number(p.size || 0),
+      images: [p.image_1, p.image_2].filter(Boolean),
+      amenities: [],
+      extras: {},
+      featured: false,
+      status: 'Available',
+      views: 0,
+      phone: '',
+      landmarks: '',
+      landlord: {
+        id: 'unknown',
+        name: 'Landlord',
+        bio: '',
+        since: ''
+      },
+      createdAt: p.created_at,
+      updatedAt: p.created_at
+    }));
+
+    // Replace demo listings without replacing the array itself.
+    properties.splice(
+      0,
+      properties.length,
+      ...realProperties
+    );
+
+    // Real database IDs do not use the demo AE- prefix.
+    photo = function (p, n = 0) {
+      if (p.images[n]) return p.images[n];
+
+      const sky = SKIES[n % SKIES.length];
+      return art(
+        n && p.category !== 'Land'
+          ? 'room'
+          : KIND[p.category],
+        sky
+      );
+    };
+
+    renderHome();
+    renderProperties();
+
+    $('#count').textContent =
+      `${realProperties.length} properties available`;
+
+  } catch (error) {
+    console.error('Neon loading error:', error);
+
+    $('#featured').innerHTML =
+      '<p>Unable to load properties.</p>';
+
+    $('#recent').innerHTML =
+      '<p>Please check your internet and try again.</p>';
+
+    $('#results').innerHTML =
+      '<p>Properties could not be loaded. Refresh to retry.</p>';
+
+    $('#count').textContent = 'Properties unavailable';
+  }
+}
+
+loadRealProperties();
