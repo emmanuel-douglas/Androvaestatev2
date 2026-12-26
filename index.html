@@ -18,7 +18,7 @@
 <a class="icon-btn" href="#/messages" aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="badge" data-unread hidden></span></a>
 <button type="button" class="icon-btn" id="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div></div></header>
-<dialog class="drawer" id="drawer" aria-label="Menu"><div class="drawer-inner"><div class="head"><span class="logo">Androva Estate</span><button type="button" class="icon-btn" data-close aria-label="Close menu">&#10005;</button></div><nav aria-label="Side"><ul><li><a href="#/home">Home</a></li><li><a href="#/explore">Explore properties</a></li><li><a href="#/explore?category=Houses">Houses</a></li><li><a href="#/explore?category=Apartments">Apartments</a></li><li><a href="#/explore?category=Land">Land</a></li><li><a href="#/explore?category=Shops">Shops</a></li><li><a href="#/community">Community</a></li><li><a href="#/messages">Messages <span class="badge" data-unread hidden></span></a></li><li><a href="#/saved">Saved properties</a></li><li><a href="#/viewings">My viewings</a></li><li><a href="#/profile">Profile</a></li><li><a href="#/dashboard">Landlord dashboard</a></li><li><a href="#/add">Add property</a></li><li><a href="#/about">About</a></li><li><a href="#/contact">Contact</a></li><li><a href="#/privacy">Privacy policy</a></li><li><a href="#/terms">Terms and conditions</a></li><li><a href="#/signin">Sign in</a></li><li><a href="#/register">Register</a></li></ul></nav></div></dialog>
+<dialog class="drawer" id="drawer" aria-label="Menu"><div class="drawer-inner"><div class="head"><span class="logo">Androva Estate</span><button type="button" class="icon-btn" data-close aria-label="Close menu">&#10005;</button></div><nav aria-label="Side"><ul><li><a href="#/home">Home</a></li><li><a href="#/explore">Explore properties</a></li><li><a href="#/explore?category=Houses">Houses</a></li><li><a href="#/explore?category=Apartments">Apartments</a></li><li><a href="#/explore?category=Land">Land</a></li><li><a href="#/explore?category=Shops">Shops</a></li><li><a href="#/categories">Categories</a></li><li><a href="#/community">Community</a></li><li><a href="#/messages">Messages <span class="badge" data-unread hidden></span></a></li><li><a href="#/saved">Saved properties</a></li><li><a href="#/viewings">My viewings</a></li><li><a href="#/profile">Profile</a></li><li><a href="#/dashboard">Landlord dashboard</a></li><li><a href="#/add">Add property</a></li><li><a href="#/about">About</a></li><li><a href="#/contact">Contact</a></li><li><a href="#/privacy">Privacy policy</a></li><li><a href="#/terms">Terms and conditions</a></li><li><a href="#/signin">Sign in</a></li><li><a href="#/register">Register</a></li></ul></nav></div></dialog>
 <main id="main" tabindex="-1">
 <noscript><p>Androva Estate needs JavaScript to show listings.</p></noscript>
 <section class="view " id="view-home" hidden>
@@ -27,8 +27,9 @@
   <div class="slides" id="slides"></div>
   <div class="hero-shade"></div>
   <div class="wrap hero-content">
+    <p class="hello">Hello, <span id="hello-name">there</span> <span aria-hidden="true">👋</span></p>
     <p class="hero-label">PROPERTY DISCOVERY, REIMAGINED.</p>
-    <h1>Find a place<br>that feels like home.</h1>
+    <h1>Find a place<br>that feels like <em>home.</em></h1>
     <p class="hero-sub">Discover houses, apartments, land and shops across Malawi with Androva Estate.</p>
     <div class="actions"><a class="btn btn-primary" href="#/explore">Explore properties</a><a class="btn btn-light" href="#/add">List a property</a></div>
     <form class="search" id="hero-search" role="search">
@@ -36,7 +37,7 @@
         <label class="sr-only" for="h-q">Location or keyword</label><input id="h-q" name="q" type="search" placeholder="Location or keyword">
         <label class="sr-only" for="h-cat">Property category</label><select id="h-cat" name="category"><option value="">All categories</option><option>Houses</option><option>Apartments</option><option>Land</option><option>Shops</option></select>
         <label class="sr-only" for="h-type">Rent or Buy</label><select id="h-type" name="listing"><option value="">Rent or Buy</option><option>Rent</option><option>Buy</option></select>
-        <button class="btn btn-primary" type="submit">Search</button>
+        <button class="btn btn-primary" type="submit" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm5 12 4 4"/></svg><span>Search</span></button>
       </div>
       <details><summary>More filters</summary><div class="search-more">
         <label>Minimum price (K)<input name="min" type="number" min="0" inputmode="numeric"></label>
@@ -54,7 +55,7 @@
 </div>
 <p class="demo-strip">Demonstration site. All listings, people and messages are sample data.</p>
 <section class="wrap block" aria-labelledby="t-cat"><h2 id="t-cat">What are you looking for?</h2><div class="cats" data-cats></div></section>
-<section class="wrap block" id="top-house" aria-labelledby="t-top"><div class="head"><h2 id="t-top">Top House</h2><p>Featured placements, open to every visitor.</p></div><div class="featured" id="featured"></div></section>
+<section class="wrap block" id="top-house" aria-labelledby="t-top"><div class="head"><h2 id="t-top">Top House</h2><a href="#/explore">View all</a></div><p class="muted">Featured placements, open to every visitor.</p><div class="featured" id="featured"></div></section>
 <section class="wrap block" aria-labelledby="t-browse"><div class="head"><h2 id="t-browse">Browse properties</h2><a href="#/explore">See all listings</a></div><div class="grid" id="recent"></div></section>
 <section class="wrap block" aria-labelledby="t-bento"><h2 id="t-bento">Ways to explore</h2>
   <div class="bento">
@@ -71,8 +72,9 @@
 
 </section>
 <section class="view wrap page" id="view-explore" hidden>
-<h1>Explore properties</h1>
+<div class="center"><h1>Explore properties</h1><p class="muted">Find the one that fits you.</p></div>
 <div class="chips" id="chips" role="group" aria-label="Quick category"><button type="button" data-chip="">All</button><button type="button" data-chip="Houses">Houses</button><button type="button" data-chip="Apartments">Apartments</button><button type="button" data-chip="Land">Land</button><button type="button" data-chip="Shops">Shops</button></div>
+<div class="offer"><div><h2>Top House</h2><p>See featured listings</p><a class="btn btn-dark" href="#/home?to=top-house">View featured</a></div><img data-offer alt="" width="160" height="120"></div>
 <form class="filters" id="filters">
   <div class="field wide"><label for="q">Location or keyword</label><input id="q" name="q" type="search" ><p class="error" id="err-q"></p></div>
   <details id="adv"><summary>Filters and sorting</summary><div class="form-grid">
@@ -203,6 +205,10 @@
 <div class="field"><label for="n-pass">New password</label><input id="n-pass" type="password" autocomplete="off"><p class="error" id="err-n-pass"></p></div>
 <div class="field"><label for="n-pass2">Confirm password</label><input id="n-pass2" type="password" autocomplete="off"><p class="error" id="err-n-pass2"></p></div>
 <button class="btn btn-primary" type="submit">Create new password</button></form></section>
+<section class="view" id="view-categories" hidden>
+<div class="wave"><div class="wrap narrow"><h1>Categories</h1><p>Browse by category<br>and find what you need</p><a class="round-light" href="#/explore" aria-label="Search properties"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm5 12 4 4"/></svg></a></div></div>
+<div class="wrap narrow"><div class="cats" data-cats></div>
+<div class="offer"><div><h2>Have a property?</h2><p>List it for rent or sale</p><a class="btn btn-dark" href="#/add">List a property</a></div><img data-offer alt="" width="160" height="120"></div></div></section>
 </main>
 <footer class="footer"><div class="wrap">
 <div><p class="logo">Androva Estate</p><p>A modern way to discover property across Malawi.</p></div>
@@ -214,9 +220,9 @@
 </div></footer>
 <nav class="bottomnav" aria-label="Quick">
 <a href="#/home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg><span>Home</span></a>
-<a href="#/explore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm4 5-2 6-6 2 2-6z"/></svg><span>Explore</span></a>
-<a href="#/add" class="add"><b aria-hidden="true">+</b><span>Add property</span></a>
-<a href="#/saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.500C4 5 10 4 12 8c2-4 8-3 8 1.500C20 15 12 20 12 20z"/></svg><span>Saved</span></a>
+<a href="#/categories"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><span>Categories</span></a>
+<a href="#/saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.5C4 5 10 4 12 8c2-4 8-3 8 1.5C20 15 12 20 12 20z"/></svg><span>Saved</span></a>
+<a href="#/messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Messages</span><b class="badge" data-unread hidden></b></a>
 <a href="#/profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-8 15-8 16 0"/></svg><span>Profile</span></a>
 </nav>
 <dialog class="welcome" id="welcome" aria-labelledby="w-title">
