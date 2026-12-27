@@ -16,7 +16,7 @@ const state = {
   editingId: null,
   nextId: 21,
   photos: [null, null],
-  saved: new Set(['AE-002', 'AE-006'])
+  saved: new Set()
 };
 
 // 2. Demo property data
