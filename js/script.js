@@ -27,11 +27,7 @@ const CATEGORIES = [
   ['Shops', 'Commercial space', 'M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6']
 ];
 const AMENITIES = ['Water', 'Electricity', 'Parking', 'Garden', 'Security', 'Internet availability', 'Perimeter wall', 'Balcony', 'Accessible entrance'];
-const LANDLORDS = {
-  [DEMO_OWNER]: { id: DEMO_OWNER, name: 'Demo User', bio: 'Sample landlord profile.', since: '2026' },
-  'L-1': { id: 'L-1', name: 'Demo Landlord A', bio: 'Sample profile for residential listings.', since: '2025' },
-  'L-2': { id: 'L-2', name: 'Demo Landlord B', bio: 'Sample profile for land and commercial listings.', since: '2026' },
-  'L-3': { id: 'L-3', name: 'Demo Landlord C', bio: 'Sample profile for apartment listings.', since: '2026' }
+const LANDLORDS = {}
 };
 const daysAgo = (d, h = 0) => new Date(Date.now() - d * 864e5 - h * 36e5).toISOString();
 
