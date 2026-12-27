@@ -1,14 +1,17 @@
 'use strict';
-/* Androva Estate V2: frontend demonstration. All data is DEMO data held in memory. */
+/* Androva Estate V2: accounts use Clerk. Property, message and viewing data is still DEMO data held in memory. */
 
 // 1. Application state
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const ME = 'user-demo';
+const DEMO_OWNER = 'user-demo'; // owner of the built-in sample data
+let ME = ''; // Clerk user ID of the signed-in user, empty when signed out
 const EMPTY_FILTERS = { q: '', category: '', listing: '', district: '', ptype: '', min: '', max: '', beds: '', baths: '', sort: 'new' };
 const state = {
-  signedIn: true,
-  user: { name: 'Demo User', email: 'demo@example.com' },
+  signedIn: false,
+  authReady: false, // true once Clerk has finished loading
+  authError: false,
+  user: { id: '', name: '', email: '' },
   filters: { ...EMPTY_FILTERS },
   editingId: null,
   nextId: 21,
@@ -25,7 +28,7 @@ const CATEGORIES = [
 ];
 const AMENITIES = ['Water', 'Electricity', 'Parking', 'Garden', 'Security', 'Internet availability', 'Perimeter wall', 'Balcony', 'Accessible entrance'];
 const LANDLORDS = {
-  [ME]: { id: ME, name: 'Demo User', bio: 'Your demo landlord profile.', since: '2026' },
+  [DEMO_OWNER]: { id: DEMO_OWNER, name: 'Demo User', bio: 'Sample landlord profile.', since: '2026' },
   'L-1': { id: 'L-1', name: 'Demo Landlord A', bio: 'Sample profile for residential listings.', since: '2025' },
   'L-2': { id: 'L-2', name: 'Demo Landlord B', bio: 'Sample profile for land and commercial listings.', since: '2026' },
   'L-3': { id: 'L-3', name: 'Demo Landlord C', bio: 'Sample profile for apartment listings.', since: '2026' }
@@ -34,22 +37,22 @@ const daysAgo = (d, h = 0) => new Date(Date.now() - d * 864e5 - h * 36e5).toISOS
 
 // [title, category, type, Rent|Buy, price, district, area, beds, baths, size m², landlord, age in days, featured]
 const ROWS = [
-  ['Family house with garden', 'Houses', 'Family house', 'Rent', 850000, 'Lilongwe', 'Area 43', 3, 2, 180, ME, 2, 1],
+  ['Family house with garden', 'Houses', 'Family house', 'Rent', 850000, 'Lilongwe', 'Area 43', 3, 2, 180, DEMO_OWNER, 2, 1],
   ['Hillside villa with wide veranda', 'Houses', 'Villa', 'Buy', 245000000, 'Blantyre', 'Nyambadwe', 4, 3, 320, 'L-1', 5, 1],
   ['Compact two-bedroom home', 'Houses', 'Family house', 'Rent', 280000, 'Kasungu', 'Town area', 2, 1, 90, 'L-1', 1, 0],
   ['Lakeview-road family home', 'Houses', 'Family house', 'Buy', 98000000, 'Mzuzu', 'Chimaliro', 3, 2, 170, 'L-1', 12, 0],
   ['Quiet house near the plateau', 'Houses', 'Family house', 'Rent', 450000, 'Zomba', 'Chikanda', 3, 1, 130, 'L-1', 8, 1],
-  ['Modern two-bedroom flat', 'Apartments', 'Flat', 'Rent', 520000, 'Lilongwe', 'Area 47', 2, 2, 85, ME, 3, 1],
+  ['Modern two-bedroom flat', 'Apartments', 'Flat', 'Rent', 520000, 'Lilongwe', 'Area 47', 2, 2, 85, DEMO_OWNER, 3, 1],
   ['Bright studio near town', 'Apartments', 'Studio', 'Rent', 190000, 'Blantyre', 'Namiwawa', 1, 1, 38, 'L-3', 0, 0],
   ['Three-bedroom upper-floor apartment', 'Apartments', 'Flat', 'Buy', 115000000, 'Lilongwe', 'Area 10', 3, 2, 125, 'L-3', 16, 0],
   ['One-bedroom flat with balcony', 'Apartments', 'Flat', 'Rent', 240000, 'Mzuzu', 'Katoto', 1, 1, 52, 'L-3', 6, 0],
   ['Garden-block apartment', 'Apartments', 'Flat', 'Rent', 310000, 'Zomba', 'Matawale', 2, 1, 70, 'L-3', 21, 0],
-  ['Residential plot on a gentle slope', 'Land', 'Residential plot', 'Buy', 18500000, 'Lilongwe', 'Area 49', 0, 0, 800, ME, 4, 0],
+  ['Residential plot on a gentle slope', 'Land', 'Residential plot', 'Buy', 18500000, 'Lilongwe', 'Area 49', 0, 0, 800, DEMO_OWNER, 4, 0],
   ['Farm land with road frontage', 'Land', 'Farm land', 'Buy', 32000000, 'Kasungu', 'Outskirts', 0, 0, 20000, 'L-2', 9, 1],
   ['Corner commercial plot', 'Land', 'Commercial plot', 'Buy', 45000000, 'Mzuzu', 'Luwinga', 0, 0, 1100, 'L-2', 30, 0],
   ['Leasable garden plot', 'Land', 'Farm land', 'Rent', 75000, 'Zomba', 'Domasi', 0, 0, 4000, 'L-2', 14, 0],
   ['Serviced housing plot', 'Land', 'Residential plot', 'Buy', 27000000, 'Blantyre', 'Chigumula', 0, 0, 900, 'L-2', 2, 0],
-  ['Street-facing retail shop', 'Shops', 'Retail shop', 'Rent', 400000, 'Lilongwe', 'Area 3', 0, 0, 60, ME, 7, 0],
+  ['Street-facing retail shop', 'Shops', 'Retail shop', 'Rent', 400000, 'Lilongwe', 'Area 3', 0, 0, 60, DEMO_OWNER, 7, 0],
   ['Corner shop with storeroom', 'Shops', 'Retail shop', 'Rent', 650000, 'Blantyre', 'Limbe', 0, 0, 95, 'L-2', 11, 0],
   ['Market-side trading space', 'Shops', 'Retail shop', 'Rent', 150000, 'Kasungu', 'Trading centre', 0, 0, 24, 'L-2', 18, 0],
   ['Shop unit for sale', 'Shops', 'Retail shop', 'Buy', 52000000, 'Mzuzu', 'City centre', 0, 0, 72, 'L-2', 25, 0],
@@ -79,16 +82,16 @@ const properties = ROWS.map((r, i) => {
 // 3. Hero slideshow data
 // Put a local path or image URL in "url". While it is empty, a drawn placeholder is shown.
 const HERO_IMAGES = [
-  { url: 'hero1.webp', alt: 'Modern luxury house exterior', position: 'center', sky: '#8fa9b8', kind: 'villa' },
-  { url: 'hero2.webp', alt: 'Contemporary African family home', position: 'center', sky: '#c9b79c', kind: 'home' },
-  { url: 'hero3.webp', alt: 'Modern apartment building', position: 'center', sky: '#9bb0c1', kind: 'block' },
-  { url: 'hero4.webp', alt: 'Architectural villa with a garden', position: 'center bottom', sky: '#a9bfa9', kind: 'villa' },
-  { url: 'hero5.webp', alt: 'Bright contemporary living room', position: 'center', sky: '#d8cfbf', kind: 'room' },
-  { url: 'hero6.webp', alt: 'Modern house at sunset', position: 'center', sky: '#d98e6a', kind: 'home' },
-  { url: 'hero7.webp', alt: 'Landscaped residential property', position: 'center bottom', sky: '#9fc0c4', kind: 'home' },
-  { url: 'hero8.webp', alt: 'Modern apartment interior', position: 'center', sky: '#bfc3bd', kind: 'room' },
-  { url: 'hero9.webp', alt: 'Contemporary African residential architecture', position: 'center', sky: '#c7a98b', kind: 'block' },
-  { url: 'hero10.webp', alt: 'Elegant house with a swimming pool', position: 'center bottom', sky: '#86aebf', kind: 'pool' }
+  { url: '', alt: 'Modern luxury house exterior', position: 'center', sky: '#8fa9b8', kind: 'villa' },
+  { url: '', alt: 'Contemporary African family home', position: 'center', sky: '#c9b79c', kind: 'home' },
+  { url: '', alt: 'Modern apartment building', position: 'center', sky: '#9bb0c1', kind: 'block' },
+  { url: '', alt: 'Architectural villa with a garden', position: 'center bottom', sky: '#a9bfa9', kind: 'villa' },
+  { url: '', alt: 'Bright contemporary living room', position: 'center', sky: '#d8cfbf', kind: 'room' },
+  { url: '', alt: 'Modern house at sunset', position: 'center', sky: '#d98e6a', kind: 'home' },
+  { url: '', alt: 'Landscaped residential property', position: 'center bottom', sky: '#9fc0c4', kind: 'home' },
+  { url: '', alt: 'Modern apartment interior', position: 'center', sky: '#bfc3bd', kind: 'room' },
+  { url: '', alt: 'Contemporary African residential architecture', position: 'center', sky: '#c7a98b', kind: 'block' },
+  { url: '', alt: 'Elegant house with a swimming pool', position: 'center bottom', sky: '#86aebf', kind: 'pool' }
 ];
 
 /* Architectural fallback drawing, used wherever no photograph is supplied. */
@@ -143,9 +146,18 @@ function route() {
   if (modal.open) modal.close();
   if ($('#welcome').open) $('#welcome').close();
   if (!state.signedIn && PROTECTED.includes(name)) {
-    showView('signin');
-    toast('Sign in (demo) to continue.');
+    if (state.authReady || state.authError) {
+      showView('signin');
+      toast(state.authError ? AUTH_ERROR : 'Sign in to continue.');
+    } else {
+      showView('profile');
+      $('#profile').innerHTML = AUTH_LOADING;
+    }
     window.scrollTo(0, 0);
+    return;
+  }
+  if (state.signedIn && authViews().includes(view)) {
+    location.replace('#/profile');
     return;
   }
   if (view === 'explore') {
@@ -433,6 +445,7 @@ function listingRows(list) {
 }
 function renderProfile() {
   const el = $('#profile');
+  if (!state.authReady && !state.authError) { el.innerHTML = AUTH_LOADING; return; }
   if (!state.signedIn) {
     el.innerHTML = '<div class="empty"><h1>You are signed out</h1><p><a class="btn btn-primary" href="#/signin">Sign in</a></p></div>';
     return;
@@ -442,30 +455,24 @@ function renderProfile() {
   el.innerHTML = `<div class="profile">
     <div class="profile-head">
       <div class="head-actions"><button type="button" class="circle" data-jump="settings" aria-label="Account settings">${icon('gear')}</button><a class="circle" href="#/messages" aria-label="Messages">${icon('chat')}<span class="badge" data-unread hidden></span></a></div>
-      <span class="avatar">${initials(state.user.name)}</span><div><h1>${esc(state.user.name)}</h1><p>${esc(state.user.email)}</p><span class="pill">Demo account</span></div></div>
+      <span class="avatar">${initials(state.user.name)}</span><div><h1>${esc(state.user.name)}</h1><p>${esc(state.user.email)}</p><span class="pill">Signed in</span></div></div>
     <div class="profile-body">
       <div class="quicklinks">${quick.map(([h, t, i]) => `<a href="#/${h}">${icon(i)}${t}</a>`).join('')}</div>
       <ul class="menulist"><li><button type="button" data-jump="personal">${icon('user')}<span>Personal information</span><b aria-hidden="true">&#8250;</b></button></li>
         ${menu.map(([h, t, i]) => `<li><a href="#/${h}">${icon(i)}<span>${t}</span><b aria-hidden="true">&#8250;</b></a></li>`).join('')}</ul>
-      <div id="personal">${box('Personal information', dlist([['Display name', state.user.name], ['Email', state.user.email], ['Status', 'Demo']]))}</div>
+      <div id="personal">${box('Personal information', dlist([['Display name', state.user.name], ['Email', state.user.email], ['Status', 'Signed in']]))}</div>
       ${box('My listings', listingRows(myProperties()))}
-      <div id="settings-box">${box('Account settings', '<form id="settings" class="form-grid"><div class="field"><label for="p-name">Display name</label><input id="p-name" maxlength="50"></div><button class="btn btn-line" type="submit">Update for this session</button></form>')}</div>
+      <div id="settings-box">${box('Account settings', '<form id="settings" class="form-grid"><div class="field"><label for="p-name">Display name</label><input id="p-name" maxlength="50"></div><button class="btn btn-line" type="submit">Update name</button></form>')}</div>
       <button type="button" class="btn btn-line" id="signout">Sign out</button></div></div>`;
   $$('[data-jump]', el).forEach(b => b.addEventListener('click', () => $(b.dataset.jump === 'settings' ? '#settings-box' : '#personal').scrollIntoView()));
   $('#p-name').value = state.user.name;
-  $('#settings').addEventListener('submit', e => {
-    e.preventDefault();
-    const name = $('#p-name').value.trim();
-    if (!name) return toast('Enter a display name.');
-    state.user.name = LANDLORDS[ME].name = name;
-    renderProfile(); toast('Name updated for this session.');
-  });
-  $('#signout').addEventListener('click', () => { state.signedIn = false; updateUnreadCount(); renderProfile(); });
+  $('#settings').addEventListener('submit', updateName);
+  $('#signout').addEventListener('click', signOut);
   updateUnreadCount();
 }
 function renderDashboard() {
   const mine = myProperties(), max = Math.max(1, ...mine.map(p => p.views));
-  const enquiries = conversations.filter(c => !c.blocked && find(c.propertyId)?.landlord.id === ME);
+  const enquiries = myConversations().filter(c => !c.blocked && find(c.propertyId)?.landlord.id === ME);
   const stats = [['Total listings', mine.length], ['Active', mine.filter(p => p.status === 'Available').length], ['Featured', mine.filter(p => p.featured).length], ['Demo views', mine.reduce((n, p) => n + p.views, 0)]];
   $('#dashboard').innerHTML = `<div class="stack"><h1>Landlord dashboard</h1><p class="notice">All figures are sample values, not real analytics.</p>
     <div class="actions"><a class="btn btn-primary" href="#/add">Add property</a><a class="btn btn-line" href="#/messages">Messages <span class="badge" data-unread hidden></span></a></div>
@@ -474,10 +481,11 @@ function renderDashboard() {
     ${box('Viewing requests', viewings.filter(v => find(v.propertyId)?.landlord.id === ME).map(v => `<div class="row"><div><strong>${esc(v.name)}</strong><br>${esc(find(v.propertyId).title)}: ${esc(v.date)}, ${esc(v.time)}</div></div>`).join('') || '<p>No viewing requests yet.</p>')}
     ${box('Customer enquiries', enquiries.map(c => `<div class="row"><div><strong>${esc(c.participantName)}</strong>${c.unreadCount ? ` <span class="badge">${c.unreadCount}</span>` : ''}<br>${esc(find(c.propertyId)?.title)}: ${esc(c.lastMessage)}</div><a class="btn btn-line" href="#/messages/${c.id}">Open conversation</a></div>`).join('') || '<p>No enquiries yet.</p>')}
     ${box('My properties', listingRows(sortProperties(mine, 'new')))}
-    ${box('Account information', dlist([['Name', state.user.name], ['Email', state.user.email], ['Verification', 'Not verified (demo)']]))}</div>`;
+    ${box('Account information', dlist([['Name', state.user.name], ['Email', state.user.email], ['Verification', 'Not verified']]))}</div>`;
   updateUnreadCount();
 }
 function removeProperty(id) {
+  if (!requireAuth('Sign in to manage your listings.') || find(id)?.landlord.id !== ME) return;
   askConfirm('Remove this listing from the demo session?', 'Remove listing', () => {
     const i = properties.findIndex(p => p.id === id);
     if (i > -1) properties.splice(i, 1);
@@ -498,7 +506,7 @@ const drawing = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${
 const emptyState = (name, title, text) => `<div class="empty"><div class="art">${drawing(name)}</div><h2>${title}</h2><p>${text}</p><a class="btn btn-primary" href="#/explore">Explore properties</a></div>`;
 
 const viewings = [
-  { id: 'v1', userId: ME, name: 'Demo User', propertyId: 'AE-002', date: '2027-01-09', time: '10:00', note: '', createdAt: daysAgo(1) },
+  { id: 'v1', userId: DEMO_OWNER, name: 'Demo User', propertyId: 'AE-002', date: '2027-01-09', time: '10:00', note: '', createdAt: daysAgo(1) },
   { id: 'v2', userId: 'C-1', name: 'Demo Customer One', propertyId: 'AE-001', date: '2027-01-12', time: '14:00', note: '', createdAt: daysAgo(0, 4) }
 ];
 
@@ -527,7 +535,7 @@ function renderViewings() {
   }).join('') || emptyState('calendar', 'No viewings yet', 'Open a property and choose “Request viewing”.');
 }
 function viewingForm(id) {
-  if (!state.signedIn) { toast('Sign in (demo) to request a viewing.'); go('#/signin'); return; }
+  if (!requireAuth('Sign in to request a viewing.')) return;
   const today = new Date().toLocaleDateString('en-CA');
   openModal(`<h2>Request a viewing</h2><p>${esc(find(id).title)}. Demo only, nothing is sent.</p>
     <div class="field"><label for="v-date">Date</label><input id="v-date" type="date" min="${today}"><p class="error" id="err-v-date"></p></div>
@@ -536,6 +544,7 @@ function viewingForm(id) {
     <div class="actions"><button type="button" class="btn btn-primary" data-send-view="${id}">Save request</button><button type="button" class="btn btn-line" data-close>Cancel</button></div>`);
 }
 function saveViewing(id) {
+  if (!requireAuth('Sign in to request a viewing.')) return;
   const today = new Date().toLocaleDateString('en-CA');
   if (!check([['v-date', val('v-date') >= today, 'Choose today or a later date.'], ['v-time', val('v-time'), 'Choose a time.']])) return;
   viewings.push({ id: 'v' + Date.now(), userId: ME, name: state.user.name, propertyId: id, date: val('v-date'), time: val('v-time'), note: val('v-note'), createdAt: new Date().toISOString() });
@@ -564,11 +573,10 @@ function initExtras() {
   $$('[data-chip]').forEach(b => b.addEventListener('click', () => {
     state.filters.category = b.dataset.chip; syncFilterForm(); renderProperties();
   }));
+  // Password resets are handled inside Clerk's sign-in window
   $('#reset-form').addEventListener('submit', e => {
     e.preventDefault();
-    const pass = $('#n-pass').value;
-    if (!check([['n-pass', pass.length >= 8, 'Use at least 8 characters.'], ['n-pass2', pass === $('#n-pass2').value, 'Passwords do not match.']])) return;
-    e.target.reset(); toast('Form is valid. No password was changed (demo).'); go('#/signin');
+    openAuth('signIn');
   });
 }
 /* First screen on phones. It runs after route(), which closes any open dialog. */
@@ -673,6 +681,7 @@ function validatePropertyForm() {
 }
 function submitProperty(e) {
   e.preventDefault();
+  if (!requireAuth('Sign in to publish a property.')) return;
   if (!validatePropertyForm()) { $('#form-status').textContent = 'Not published. Fix the fields marked above.'; return; }
   const old = state.editingId ? find(state.editingId) : null;
   const category = val('f-category'), now = new Date().toISOString();
@@ -742,29 +751,31 @@ const chat = { active: null, tab: 'all', query: '', attachment: null };
 
 // Demo conversations
 const msg = (senderId, text, createdAt, read = true) => ({ id: 'm' + Math.random().toString(36).slice(2), senderId, text, createdAt, read });
-function conversation(id, propertyId, participantId, participantName, messages = []) {
+function conversation(id, propertyId, participantId, participantName, messages = [], ownerId = DEMO_OWNER) {
   const last = messages[messages.length - 1];
-  return { id, propertyId, participantId, participantName, participantAvatar: '', blocked: false, messages,
+  return { id, ownerId, propertyId, participantId, participantName, participantAvatar: '', blocked: false, messages,
     lastMessage: last?.text || '', lastMessageAt: last?.createdAt || new Date().toISOString(),
-    unreadCount: messages.filter(m => m.senderId !== ME && !m.read).length };
+    unreadCount: messages.filter(m => m.senderId !== ownerId && !m.read).length };
 }
 const conversations = [
-  conversation('c1', 'AE-002', 'L-1', 'Demo Landlord A', [msg(ME, 'Hello, is this villa still available?', daysAgo(1, 3)), msg('L-1', 'Sample reply: yes, viewing can be arranged.', daysAgo(0, 5), false)]),
+  conversation('c1', 'AE-002', 'L-1', 'Demo Landlord A', [msg(DEMO_OWNER, 'Hello, is this villa still available?', daysAgo(1, 3)), msg('L-1', 'Sample reply: yes, viewing can be arranged.', daysAgo(0, 5), false)]),
   conversation('c2', 'AE-001', 'C-1', 'Demo Customer One', [msg('C-1', 'Sample enquiry: is the deposit negotiable?', daysAgo(0, 2), false)]),
-  conversation('c3', 'AE-016', 'C-2', 'Demo Customer Two', [msg('C-2', 'Sample enquiry about the shop floor area.', daysAgo(3)), msg(ME, 'It is about 60 square metres.', daysAgo(2))])
+  conversation('c3', 'AE-016', 'C-2', 'Demo Customer Two', [msg('C-2', 'Sample enquiry about the shop floor area.', daysAgo(3)), msg(DEMO_OWNER, 'It is about 60 square metres.', daysAgo(2))])
 ];
 let nextConversation = 4;
+const myConversations = () => conversations.filter(c => c.ownerId === ME);
+const findConversation = id => myConversations().find(c => c.id === id);
 
 // Unread message management
 function updateUnreadCount() {
-  const total = state.signedIn ? conversations.filter(c => !c.blocked).reduce((n, c) => n + c.unreadCount, 0) : 0;
+  const total = state.signedIn ? myConversations().filter(c => !c.blocked).reduce((n, c) => n + c.unreadCount, 0) : 0;
   $$('[data-unread]').forEach(b => { b.textContent = total; b.hidden = !total; b.setAttribute('aria-label', `${total} unread`); });
 }
 
 // Conversation rendering
 function filterConversations() {
   const q = chat.query.toLowerCase();
-  return conversations
+  return myConversations()
     .filter(c => (chat.tab === 'all' || c.unreadCount) && (!q || `${c.participantName} ${find(c.propertyId)?.title} ${c.lastMessage}`.toLowerCase().includes(q)))
     .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
 }
@@ -794,7 +805,7 @@ function renderMessages(c) {
   $$('#bubbles img').forEach(i => i.addEventListener('load', () => { $('#bubbles').scrollTop = $('#bubbles').scrollHeight; }));
 }
 function openConversation(id) {
-  const c = conversations.find(x => x.id === id);
+  const c = findConversation(id);
   if (chat.active !== c?.id) { clearAttachment(); $('#msg-text').value = ''; }
   chat.active = c?.id || null;
   $('#msg').classList.toggle('open', !!c);
@@ -836,7 +847,7 @@ function setAttachment(a) {
 }
 function sendMessage(e) {
   e?.preventDefault();
-  const c = conversations.find(x => x.id === chat.active);
+  const c = findConversation(chat.active);
   if (!c || c.blocked) return;
   const text = $('#msg-text').value.trim();
   if (!text && !chat.attachment) { $('#msg-error').textContent = 'Write a message before sending.'; return; }
@@ -849,7 +860,7 @@ function sendMessage(e) {
   clearAttachment(); renderMessages(c); renderConversations();
 }
 function chatAction(action) {
-  const c = conversations.find(x => x.id === chat.active);
+  const c = findConversation(chat.active);
   if (!c) return;
   $('.options').open = false;
   if (action === 'profile') openModal(`<h2>${esc(c.participantName)}</h2><p>Demo profile, unverified. Private contact details are not shown.</p><button type="button" class="btn btn-line" data-close>Close</button>`);
@@ -866,11 +877,12 @@ function chatAction(action) {
 // Property enquiry integration
 function createPropertyConversation(propertyId) {
   const p = find(propertyId);
-  if (!p || p.landlord.id === ME) return;
-  if (!state.signedIn) { toast('Sign in (demo) to message a landlord.'); go('#/signin'); return; }
-  let c = conversations.find(x => x.propertyId === p.id && x.participantId === p.landlord.id);
+  if (!p) return;
+  if (!requireAuth('Sign in to message a landlord.')) return;
+  if (p.landlord.id === ME) return;
+  let c = myConversations().find(x => x.propertyId === p.id && x.participantId === p.landlord.id);
   if (!c) {
-    c = conversation('c' + nextConversation++, p.id, p.landlord.id, p.landlord.name);
+    c = conversation('c' + nextConversation++, p.id, p.landlord.id, p.landlord.name, [], ME);
     conversations.push(c);
   }
   go('#/messages/' + c.id);
@@ -893,7 +905,7 @@ function initMessaging() {
     }
     setAttachment({ type: 'image', url: URL.createObjectURL(file) });
   });
-  const current = () => find(conversations.find(c => c.id === chat.active)?.propertyId);
+  const current = () => find(findConversation(chat.active)?.propertyId);
   $('#attach-photo').addEventListener('click', () => { const p = current(); if (p) setAttachment({ type: 'image', url: photo(p) }); });
   $('#attach-ref').addEventListener('click', () => { const p = current(); if (p) setAttachment({ type: 'property', id: p.id }); });
 }
@@ -920,7 +932,7 @@ function initEvents() {
     if (t.dataset.view) viewingForm(t.dataset.view);
     if (t.dataset.sendView) saveViewing(t.dataset.sendView);
     if (t.dataset.share) shareProperty(t.dataset.share);
-    if (t.dataset.cancel) askConfirm('Cancel this viewing request?', 'Cancel request', () => {
+    if (t.dataset.cancel && requireAuth('Sign in to manage viewings.')) askConfirm('Cancel this viewing request?', 'Cancel request', () => {
       viewings.splice(viewings.findIndex(v => v.id === t.dataset.cancel), 1); renderViewings();
     });
     if (t.dataset.message) createPropertyConversation(t.dataset.message);
@@ -932,7 +944,7 @@ function initEvents() {
       if (!$('#report-text').value.trim()) setError('report-text', 'Describe the problem.');
       else { modal.close(); toast('Demo only: your report was not sent.'); }
     }
-    if (t.matches('[data-demo-login]')) { state.signedIn = true; updateUnreadCount(); go('#/profile'); }
+    if (t.matches('[data-demo-login]')) { e.preventDefault(); openAuth('signIn'); } // no demo bypass
   });
 
   $('#hero-search').addEventListener('submit', e => {
@@ -958,23 +970,165 @@ function initEvents() {
 
   $('#signin-form').addEventListener('submit', e => {
     e.preventDefault();
-    if (!check([['s-email', isEmail(val('s-email')), 'Enter a valid email.'], ['s-pass', $('#s-pass').value, 'Enter a password.']])) return;
-    e.target.reset(); state.signedIn = true; updateUnreadCount();
-    toast('Demo sign-in only. No account was checked.'); go('#/profile');
+    openAuth('signIn');
   });
   $('#register-form').addEventListener('submit', e => {
     e.preventDefault();
-    const pass = $('#r-pass').value;
-    if (!check([
-      ['r-name', val('r-name'), 'Enter a display name.'],
-      ['r-email', isEmail(val('r-email')), 'Enter a valid email.'],
-      ['r-pass', pass.length >= 8, 'Use at least 8 characters.'],
-      ['r-pass2', pass && pass === $('#r-pass2').value, 'Passwords do not match.'],
-      ['r-terms', $('#r-terms').checked, 'Accept the terms to continue.']
-    ])) return;
-    e.target.reset();
-    toast('Form is valid. No account was created (demo).');
+    const terms = $('#r-terms');
+    if (terms && !check([['r-terms', terms.checked, 'Accept the terms to continue.']])) return;
+    openAuth('signUp');
   });
+}
+
+// Authentication (Clerk)
+const AUTH_ERROR = 'Sign-in could not load. Check your connection and refresh the page.';
+const AUTH_LOADING = '<div class="empty"><h1>Checking your account</h1><p>Please wait a moment.</p></div>';
+
+const viewOf = selector => $(selector)?.closest('.view')?.id.replace('view-', '');
+const authViews = () => [viewOf('#signin-form'), viewOf('#register-form'), viewOf('#reset-form')].filter(Boolean);
+
+/* Clerk replaces the demo email and password boxes. This hides them without editing the HTML. */
+function prepareAuthForms() {
+  $$('#signin-form input, #register-form input, #reset-form input').forEach(input => {
+    if (input.id === 'r-terms' || ['submit', 'button', 'hidden'].includes(input.type)) return;
+    let box = input.closest('.field') || input.closest('label') || input;
+    if (box.querySelector('button[type="submit"], button:not([type]), input[type="submit"]')) box = input;
+    box.style.display = 'none';
+    input.disabled = true;
+    const label = input.id && $(`label[for="${input.id}"]`);
+    if (label) label.style.display = 'none';
+    const toggle = input.nextElementSibling; // the "Show password" button
+    if (toggle?.matches('button.link')) toggle.style.display = 'none';
+  });
+  $$('[data-demo-login]').forEach(b => { if (/demo/i.test(b.textContent)) b.style.display = 'none'; });
+}
+
+function requireAuth(message) {
+  if (state.signedIn) return true;
+  if (!state.authReady) { toast(state.authError ? AUTH_ERROR : 'Still checking your sign-in. Try again in a moment.'); return false; }
+  toast(message);
+  openAuth('signIn');
+  return false;
+}
+
+function openAuth(mode) {
+  if (!state.authReady) return toast(state.authError ? AUTH_ERROR : 'Sign-in is still loading. Try again in a moment.');
+  if (state.signedIn) return go('#/profile');
+  // Open dialogs sit above everything else, so close them before Clerk's window opens
+  [drawer, modal, $('#welcome')].forEach(d => { if (d?.open) d.close(); });
+  const name = location.hash.slice(2).split(/[/?]/)[0];
+  const stay = location.hash.startsWith('#/') && name && !authViews().includes(name);
+  const url = location.origin + location.pathname + (stay ? location.hash : '#/profile');
+  const options = { forceRedirectUrl: url, signUpForceRedirectUrl: url, signInForceRedirectUrl: url };
+  try {
+    if (mode === 'signUp') window.Clerk.openSignUp(options);
+    else window.Clerk.openSignIn(options);
+  } catch (error) {
+    console.error('Clerk could not open:', error);
+    toast('Could not open the sign-in window. Refresh and try again.');
+  }
+}
+
+async function signOut() {
+  if (!state.authReady) return toast(AUTH_ERROR);
+  const button = $('#signout');
+  if (button) button.disabled = true;
+  try {
+    await window.Clerk.signOut({ redirectUrl: location.origin + location.pathname + '#/home' });
+    syncUser(window.Clerk.user);
+    toast('You are signed out.');
+  } catch (error) {
+    console.error('Sign-out failed:', error);
+    if (button) button.disabled = false;
+    toast('Sign-out failed. Check your connection and try again.');
+  }
+}
+
+async function updateName(e) {
+  e.preventDefault();
+  const name = $('#p-name').value.trim();
+  if (!name) return toast('Enter a display name.');
+  if (!requireAuth('Sign in to update your name.')) return;
+  const [firstName, ...rest] = name.split(/\s+/);
+  try {
+    await window.Clerk.user.update({ firstName, lastName: rest.join(' ') });
+    syncUser(window.Clerk.user);
+    toast('Name updated.');
+  } catch (error) {
+    console.error('Name update failed:', error);
+    toast(error?.errors?.[0]?.longMessage || 'Name could not be updated.');
+  }
+}
+
+/* Removes one account's private screen content before another person uses this tab. */
+function clearAccountScreens() {
+  state.saved = new Set();
+  state.editingId = null; state.photos = [null, null];
+  propertyForm.reset(); clearErrors(propertyForm);
+  [1, 2].forEach(n => { $('#prev' + n).hidden = true; });
+  $('#form-title').textContent = 'Add property';
+  $('#publish').textContent = 'Publish listing';
+  $('#form-status').textContent = '';
+  chat.active = null; chat.query = ''; clearAttachment();
+  $('#conv-q').value = ''; $('#msg-text').value = '';
+  ['#profile', '#dashboard', '#viewings', '#saved', '#conv-list', '#bubbles', '#chat-head'].forEach(id => { $(id).innerHTML = ''; });
+  confirmAction = null;
+  if (modal.open) modal.close();
+}
+
+/* Copies the Clerk user into the app state. Safe to call many times. */
+function syncUser(user) {
+  const firstLoad = !state.authReady;
+  const email = user?.primaryEmailAddress?.emailAddress || '';
+  const next = user
+    ? { id: user.id, name: user.fullName || user.username || email.split('@')[0] || 'Androva user', email }
+    : { id: '', name: '', email: '' };
+  if (!firstLoad && next.id === state.user.id && next.name === state.user.name && next.email === state.user.email) return;
+
+  if (state.user.id && state.user.id !== next.id) clearAccountScreens();
+  state.authReady = true;
+  state.authError = false;
+  state.signedIn = !!user;
+  state.user = next;
+  ME = next.id;
+  if (user) {
+    const since = String(new Date(user.createdAt || Date.now()).getFullYear());
+    LANDLORDS[ME] = Object.assign(LANDLORDS[ME] || { id: ME, bio: 'Landlord profile.', since }, { name: next.name });
+    if ($('#welcome').open) $('#welcome').close();
+  }
+  refreshAuthUI();
+}
+
+function refreshAuthUI() {
+  updateUnreadCount();
+  if (location.hash && !location.hash.startsWith('#/')) return;
+  const [name, id] = location.hash.slice(2).split('?')[0].split('/');
+  // Public pages are updated in place, so scrolling and open dialogs are not disturbed
+  if (!name || name === 'home') renderHome();
+  else if (name === 'property') renderPropertyDetails(id);
+  else if (name !== 'explore') route();
+}
+
+async function initAuth() {
+  // The Clerk scripts use "defer", so wait until the page has finished loading
+  if (document.readyState !== 'complete') await new Promise(done => window.addEventListener('load', done, { once: true }));
+  const fail = error => {
+    console.error('Clerk failed to load:', error);
+    state.authError = true;
+    refreshAuthUI();
+    toast(AUTH_ERROR);
+  };
+  const slow = setTimeout(() => fail(new Error('Timed out')), 20000);
+  try {
+    if (!window.Clerk || !window.__internal_ClerkUICtor) throw new Error('Clerk scripts are missing or blocked');
+    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+    clearTimeout(slow);
+    window.Clerk.addListener(({ user }) => { if (user !== undefined) syncUser(user); });
+    syncUser(window.Clerk.user);
+  } catch (error) {
+    clearTimeout(slow);
+    fail(error);
+  }
 }
 
 // 16. Application initialization
@@ -982,96 +1136,13 @@ function init() {
   initEvents();
   initMessaging();
   initExtras();
+  prepareAuthForms(); // after initExtras, which adds the "Show password" buttons
   renderCommunity();
   renderCategories();
   initHero();
   updateUnreadCount();
   route();
   showWelcome();
+  initAuth();
 }
 init();
-// 17. Real Neon database connection
-async function loadRealProperties() {
-  try {
-    const response = await fetch('/api/properties');
-    const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error('Unable to load properties');
-    }
-
-    const realProperties = data.properties.map(p => ({
-      id: String(p.id),
-      title: p.title,
-      category: p.category,
-      type: '',
-      listingType: p.listing_type,
-      price: Number(p.price),
-      currency: p.currency || 'MWK',
-      district: p.district || '',
-      location: p.location || '',
-      description: p.description || '',
-      bedrooms: Number(p.bedrooms || 0),
-      bathrooms: Number(p.bathrooms || 0),
-      size: Number(p.size || 0),
-      images: [p.image_1, p.image_2].filter(Boolean),
-      amenities: [],
-      extras: {},
-      featured: false,
-      status: 'Available',
-      views: 0,
-      phone: '',
-      landmarks: '',
-      landlord: {
-        id: 'unknown',
-        name: 'Landlord',
-        bio: '',
-        since: ''
-      },
-      createdAt: p.created_at,
-      updatedAt: p.created_at
-    }));
-
-    // Replace demo listings without replacing the array itself.
-    properties.splice(
-      0,
-      properties.length,
-      ...realProperties
-    );
-
-    // Real database IDs do not use the demo AE- prefix.
-    photo = function (p, n = 0) {
-      if (p.images[n]) return p.images[n];
-
-      const sky = SKIES[n % SKIES.length];
-      return art(
-        n && p.category !== 'Land'
-          ? 'room'
-          : KIND[p.category],
-        sky
-      );
-    };
-
-    renderHome();
-    renderProperties();
-
-    $('#count').textContent =
-      `${realProperties.length} properties available`;
-
-  } catch (error) {
-    console.error('Neon loading error:', error);
-
-    $('#featured').innerHTML =
-      '<p>Unable to load properties.</p>';
-
-    $('#recent').innerHTML =
-      '<p>Please check your internet and try again.</p>';
-
-    $('#results').innerHTML =
-      '<p>Properties could not be loaded. Refresh to retry.</p>';
-
-    $('#count').textContent = 'Properties unavailable';
-  }
-}
-
-loadRealProperties();
