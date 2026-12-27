@@ -1,17 +1,14 @@
 'use strict';
-/* Androva Estate V2: accounts use Clerk. Property, message and viewing data is still DEMO data held in memory. */
+/* Androva Estate V2: frontend only. No server yet, so all data is held in memory and lost on reload. */
 
 // 1. Application state
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const DEMO_OWNER = 'user-demo'; // owner of the built-in sample data
-let ME = ''; // Clerk user ID of the signed-in user, empty when signed out
+const ME = 'me';
 const EMPTY_FILTERS = { q: '', category: '', listing: '', district: '', ptype: '', min: '', max: '', beds: '', baths: '', sort: 'new' };
 const state = {
   signedIn: false,
-  authReady: false, // true once Clerk has finished loading
-  authError: false,
-  user: { id: '', name: '', email: '' },
+  user: { name: '', email: '' },
   filters: { ...EMPTY_FILTERS },
   editingId: null,
   nextId: 1,
@@ -19,7 +16,7 @@ const state = {
   saved: new Set()
 };
 
-// 2. Demo property data
+// 2. Property data
 const CATEGORIES = [
   ['Houses', 'Family homes and villas', 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6'],
   ['Apartments', 'Flats and studios', 'M5 21V3h14v18M3 21h18M9 7h2m3 0h1M9 11h2m3 0h1M9 15h2m3 0h1'],
@@ -27,32 +24,10 @@ const CATEGORIES = [
   ['Shops', 'Commercial space', 'M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6']
 ];
 const AMENITIES = ['Water', 'Electricity', 'Parking', 'Garden', 'Security', 'Internet availability', 'Perimeter wall', 'Balcony', 'Accessible entrance'];
-const LANDLORDS = {}
+const LANDLORDS = {
+  [ME]: { id: ME, name: '', bio: '', since: String(new Date().getFullYear()) }
 };
-const daysAgo = (d, h = 0) => new Date(Date.now() - d * 864e5 - h * 36e5).toISOString();
-
-// [title, category, type, Rent|Buy, price, district, area, beds, baths, size m², landlord, age in days, featured]
-const ROWS = [];
-
-function extrasFor(category, i) {
-  if (category === 'Houses') return { 'Land size': `${400 + i * 60} m²`, Parking: '2 vehicles', Furnishing: 'Unfurnished' };
-  if (category === 'Apartments') return { Floor: String(1 + i % 3), Furnishing: 'Part furnished', Parking: '1 vehicle', 'Building amenities': 'Shared yard' };
-  if (category === 'Land') return { 'Land use': i === 12 ? 'Commercial' : i % 2 ? 'Agricultural' : 'Residential', 'Road access': 'Yes, confirm on site', 'Water access': 'Confirm with owner', 'Electricity availability': 'Nearby, not connected', 'Documentation status': 'Not verified' };
-  return { 'Commercial use': 'Retail or office', Parking: 'Street parking', Electricity: 'Yes', Water: 'Yes', Accessibility: 'Ground floor' };
-}
-
-const properties = ROWS.map((r, i) => {
-  const [title, category, type, listingType, price, district, area, bedrooms, bathrooms, size, owner, age, featured] = r;
-  return {
-    id: 'AE-' + String(i + 1).padStart(3, '0'), title, category, type, listingType, price, currency: 'MWK',
-    location: area, district, bedrooms, bathrooms, size, featured: !!featured, status: 'Available',
-    description: `Demo listing: ${title.toLowerCase()} in ${area}, ${district}.\n\nSurroundings: a sample neighbourhood description with local services within reach.\n\nIntended use: ${category === 'Shops' ? 'small business trading' : category === 'Land' ? 'building or cultivation, subject to permission' : 'residential living'}.\n\nCondition: illustrative only. Inspect in person and confirm every detail, including ownership, before making any decision.`,
-    landmarks: 'Nearby landmarks have not been supplied.',
-    images: [], amenities: category === 'Land' ? [] : AMENITIES.filter((a, n) => (n + i) % 3 !== 0).slice(0, 5),
-    extras: extrasFor(category, i), landlord: LANDLORDS[owner], phone: '', views: 12 + (i * 17) % 90,
-    createdAt: daysAgo(age, 2), updatedAt: daysAgo(Math.max(0, age - 1), 1)
-  };
-});
+const properties = []; // filled by the Add property form
 
 // 3. Hero slideshow data
 // Put a local path or image URL in "url". While it is empty, a drawn placeholder is shown.
@@ -121,18 +96,9 @@ function route() {
   if (modal.open) modal.close();
   if ($('#welcome').open) $('#welcome').close();
   if (!state.signedIn && PROTECTED.includes(name)) {
-    if (state.authReady || state.authError) {
-      showView('signin');
-      toast(state.authError ? AUTH_ERROR : 'Sign in to continue.');
-    } else {
-      showView('profile');
-      $('#profile').innerHTML = AUTH_LOADING;
-    }
+    showView('signin');
+    toast('Sign in to continue.');
     window.scrollTo(0, 0);
-    return;
-  }
-  if (state.signedIn && authViews().includes(view)) {
-    location.replace('#/profile');
     return;
   }
   if (view === 'explore') {
@@ -279,8 +245,8 @@ function renderHome() {
   $('#hello-name').textContent = state.signedIn ? state.user.name.split(' ')[0] : 'there';
   renderCategories();
   const newest = sortProperties(properties, 'new');
-  $('#featured').innerHTML = newest.filter(p => p.featured).slice(0, 3).map(renderPropertyCard).join('');
-  $('#recent').innerHTML = newest.filter(p => !p.featured).slice(0, 6).map(renderPropertyCard).join('');
+  $('#featured').innerHTML = newest.filter(p => p.featured).slice(0, 3).map(renderPropertyCard).join('') || '<p>No featured properties yet.</p>';
+  $('#recent').innerHTML = newest.filter(p => !p.featured).slice(0, 6).map(renderPropertyCard).join('') || '<p>No properties listed yet. <a href="#/add">Add a property</a>.</p>';
 }
 
 // 8. Search and filters
@@ -310,9 +276,10 @@ function syncFilterForm() {
 }
 function renderProperties() {
   const list = sortProperties(filterProperties(properties, state.filters), state.filters.sort);
-  $('#count').textContent = `${list.length} ${list.length === 1 ? 'property' : 'properties'} found (demo data)`;
+  $('#count').textContent = `${list.length} ${list.length === 1 ? 'property' : 'properties'} found`;
   $('#results').innerHTML = list.length ? list.map(renderPropertyCard).join('')
-    : '<div class="empty"><h2>No properties match</h2><p>Widen the price range or select “Clear filters”.</p></div>';
+    : (properties.length ? '<div class="empty"><h2>No properties match</h2><p>Widen the price range or select “Clear filters”.</p></div>'
+      : '<div class="empty"><h2>No properties yet</h2><p><a href="#/add">Add the first property</a>.</p></div>');
   renderCategories();
   $$('[data-chip]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.chip === state.filters.category)));
 }
@@ -356,23 +323,23 @@ function renderPropertyDetails(id) {
       <h1>${esc(p.title)}</h1>
       <p>${esc(p.location)}, ${esc(p.district)}. Reference ${p.id}</p>
       <p class="price">${priceText(p)}</p>
-      <div class="tags"><span class="tag">${esc(p.category)}</span><span class="tag">For ${p.listingType === 'Rent' ? 'rent' : 'sale'}</span><span class="tag">Demo listing</span></div>
+      <div class="tags"><span class="tag">${esc(p.category)}</span><span class="tag">For ${p.listingType === 'Rent' ? 'rent' : 'sale'}</span></div>
       ${specPills(p)}
     </div>
     <div class="detail"><div class="col">
       ${box('About this property', `<p class="clamp" id="bio" style="white-space:pre-line">${esc(p.description)}</p><button type="button" class="link" id="more" aria-expanded="false">Read more</button>`)}
       ${box('Specifications', dlist(specs))}
       ${p.amenities.length ? box('Amenities', `<ul class="amen">${p.amenities.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`) : ''}
-      ${box('Location', dlist([['District', p.district], ['Area', p.location]]) + `<p>${esc(p.landmarks)}</p><div class="map">Map placeholder. No interactive map is connected.</div>`)}
+      ${box('Location', dlist([['District', p.district], ['Area', p.location]]) + `<p>${esc(p.landmarks)}</p>`)}
     </div><div class="col">
       ${box('Price', `<p class="price">${priceText(p)}</p>${dlist([['Currency', p.currency], ['Offer', p.listingType === 'Rent' ? 'Rent' : 'Sale'], ['Payment', p.listingType === 'Rent' ? 'Monthly' : 'To be agreed'], ['Availability', p.status]])}<p>${contact}</p>`)}
       ${box('Listing record', dlist([['Published', fmtDate(p.createdAt)], ['Age', updateRelativeTime(p.createdAt)], ['Last updated', fmtDate(p.updatedAt)], ['Reference', p.id], ['Status', p.status]]))}
-      ${box('Landlord', `<div class="person"><span class="avatar">${initials(l.name)}</span><div><strong>${esc(l.name)}</strong><br>Unverified, demo profile</div></div><p>${esc(l.bio)}</p>${dlist([['Member since', l.since], ['Listings', properties.filter(o => o.landlord.id === l.id).length], ['Contact', 'In-app messages (demo)']])}`)}
-      ${box('Contact', `<p>${p.phone ? `Number entered for this demo: ${esc(p.phone)}. Calling is disabled.` : 'No telephone number is published for this demo listing.'}</p><p>Never send money before verifying the property.</p>${contact}`)}
+      ${box('Landlord', `<div class="person"><span class="avatar">${initials(l.name)}</span><div><strong>${esc(l.name)}</strong><br>Unverified profile</div></div>${l.bio ? `<p>${esc(l.bio)}</p>` : ''}${dlist([['Member since', l.since], ['Listings', properties.filter(o => o.landlord.id === l.id).length], ['Contact', 'In-app messages']])}`)}
+      ${box('Contact', `<p>${p.phone ? `Phone: ${esc(p.phone)}` : 'No telephone number is published for this listing.'}</p><p>Never send money before verifying the property.</p>${contact}`)}
       ${box('Stay safe', '<ul><li>Confirm details independently.</li><li>Arrange a safe viewing.</li><li>Do not pay before verification.</li><li>Report suspicious listings.</li></ul><p>Listing information should be accurate and transparent.</p><button type="button" class="btn btn-line" data-report="listing">Report listing</button>')}
     </div></div>
     ${own ? '' : `<div class="contact-bar"><button type="button" class="btn btn-primary" data-message="${p.id}">Contact landlord</button><button type="button" class="btn btn-dark" data-view="${p.id}">Request viewing</button></div>`}
-    <section class="block"><h2>Similar properties</h2><div class="grid">${similarTo(p).map(renderPropertyCard).join('') || '<p>No similar demo listings yet.</p>'}</div></section>`;
+    <section class="block"><h2>Similar properties</h2><div class="grid">${similarTo(p).map(renderPropertyCard).join('') || '<p>No similar listings yet.</p>'}</div></section>`;
 
   let current = 0;
   const showImage = n => {
@@ -394,16 +361,15 @@ function renderPropertyDetails(id) {
 
 // 10. Community
 const ARTICLES = [
-  ['Renting', 'Before you rent', 'Questions to ask about deposits, repairs and notice.', 'Write down the rent, deposit, notice period and who pays for water and electricity. Note existing damage before moving in.', 3],
-  ['Safety', 'Spotting a suspicious listing', 'Warning signs worth taking seriously.', 'Be careful when someone asks for money before a viewing, refuses to show documents or pushes you to decide at once.', 9],
-  ['Guides', 'Reading a property listing', 'What the details do and do not tell you.', 'Size, price and photos are a starting point. Visit, measure and confirm what is included.', 15],
-  ['Buying', 'Preparing to buy', 'Budget, documents and professional help.', 'Set a full budget including fees. Ask a qualified professional to check ownership before paying.', 22],
-  ['Announcement', 'Androva Estate V2 preview', 'A new frontend is being shaped.', 'This preview uses demo data. Accounts, storage and real messaging will come later.', 1]
-].map(([cat, title, summary, body, age], i) => ({ cat, title, summary, body, date: daysAgo(age), kind: ['home', 'shop', 'block', 'land', 'room'][i] }));
+  ['Renting', 'Before you rent', 'Questions to ask about deposits, repairs and notice.', 'Write down the rent, deposit, notice period and who pays for water and electricity. Note existing damage before moving in.'],
+  ['Safety', 'Spotting a suspicious listing', 'Warning signs worth taking seriously.', 'Be careful when someone asks for money before a viewing, refuses to show documents or pushes you to decide at once.'],
+  ['Guides', 'Reading a property listing', 'What the details do and do not tell you.', 'Size, price and photos are a starting point. Visit, measure and confirm what is included.'],
+  ['Buying', 'Preparing to buy', 'Budget, documents and professional help.', 'Set a full budget including fees. Ask a qualified professional to check ownership before paying.']
+].map(([cat, title, summary, body], i) => ({ cat, title, summary, body, kind: ['home', 'shop', 'block', 'land'][i] }));
 
 function articleCard(a) {
   return `<article class="card article"><img class="card-img" src="${art(a.kind)}" alt="" loading="lazy">
-    <div class="card-body"><span class="muted">${a.cat}, ${fmtDate(a.date)}</span><h3>${a.title}</h3><p>${a.summary}</p>
+    <div class="card-body"><span class="muted">${a.cat}</span><h3>${a.title}</h3><p>${a.summary}</p>
     <details><summary>Read more</summary><p>${a.body}</p></details></div></article>`;
 }
 function renderCommunity() {
@@ -420,7 +386,6 @@ function listingRows(list) {
 }
 function renderProfile() {
   const el = $('#profile');
-  if (!state.authReady && !state.authError) { el.innerHTML = AUTH_LOADING; return; }
   if (!state.signedIn) {
     el.innerHTML = '<div class="empty"><h1>You are signed out</h1><p><a class="btn btn-primary" href="#/signin">Sign in</a></p></div>';
     return;
@@ -430,29 +395,34 @@ function renderProfile() {
   el.innerHTML = `<div class="profile">
     <div class="profile-head">
       <div class="head-actions"><button type="button" class="circle" data-jump="settings" aria-label="Account settings">${icon('gear')}</button><a class="circle" href="#/messages" aria-label="Messages">${icon('chat')}<span class="badge" data-unread hidden></span></a></div>
-      <span class="avatar">${initials(state.user.name)}</span><div><h1>${esc(state.user.name)}</h1><p>${esc(state.user.email)}</p><span class="pill">Signed in</span></div></div>
+      <span class="avatar">${initials(state.user.name)}</span><div><h1>${esc(state.user.name)}</h1><p>${esc(state.user.email)}</p></div></div>
     <div class="profile-body">
       <div class="quicklinks">${quick.map(([h, t, i]) => `<a href="#/${h}">${icon(i)}${t}</a>`).join('')}</div>
       <ul class="menulist"><li><button type="button" data-jump="personal">${icon('user')}<span>Personal information</span><b aria-hidden="true">&#8250;</b></button></li>
         ${menu.map(([h, t, i]) => `<li><a href="#/${h}">${icon(i)}<span>${t}</span><b aria-hidden="true">&#8250;</b></a></li>`).join('')}</ul>
-      <div id="personal">${box('Personal information', dlist([['Display name', state.user.name], ['Email', state.user.email], ['Status', 'Signed in']]))}</div>
+      <div id="personal">${box('Personal information', dlist([['Display name', state.user.name], ['Email', state.user.email]]))}</div>
       ${box('My listings', listingRows(myProperties()))}
-      <div id="settings-box">${box('Account settings', '<form id="settings" class="form-grid"><div class="field"><label for="p-name">Display name</label><input id="p-name" maxlength="50"></div><button class="btn btn-line" type="submit">Update name</button></form>')}</div>
+      <div id="settings-box">${box('Account settings', '<form id="settings" class="form-grid"><div class="field"><label for="p-name">Display name</label><input id="p-name" maxlength="50"></div><button class="btn btn-line" type="submit">Update for this session</button></form>')}</div>
       <button type="button" class="btn btn-line" id="signout">Sign out</button></div></div>`;
   $$('[data-jump]', el).forEach(b => b.addEventListener('click', () => $(b.dataset.jump === 'settings' ? '#settings-box' : '#personal').scrollIntoView()));
   $('#p-name').value = state.user.name;
-  $('#settings').addEventListener('submit', updateName);
-  $('#signout').addEventListener('click', signOut);
+  $('#settings').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('#p-name').value.trim();
+    if (!name) return toast('Enter a display name.');
+    state.user.name = LANDLORDS[ME].name = name;
+    renderProfile(); toast('Name updated for this session.');
+  });
+  $('#signout').addEventListener('click', () => { state.signedIn = false; updateUnreadCount(); renderProfile(); });
   updateUnreadCount();
 }
 function renderDashboard() {
-  const mine = myProperties(), max = Math.max(1, ...mine.map(p => p.views));
-  const enquiries = myConversations().filter(c => !c.blocked && find(c.propertyId)?.landlord.id === ME);
-  const stats = [['Total listings', mine.length], ['Active', mine.filter(p => p.status === 'Available').length], ['Featured', mine.filter(p => p.featured).length], ['Demo views', mine.reduce((n, p) => n + p.views, 0)]];
-  $('#dashboard').innerHTML = `<div class="stack"><h1>Landlord dashboard</h1><p class="notice">All figures are sample values, not real analytics.</p>
+  const mine = myProperties();
+  const enquiries = conversations.filter(c => !c.blocked && find(c.propertyId)?.landlord.id === ME);
+  const stats = [['Total listings', mine.length], ['Active', mine.filter(p => p.status === 'Available').length], ['Featured', mine.filter(p => p.featured).length]];
+  $('#dashboard').innerHTML = `<div class="stack"><h1>Landlord dashboard</h1>
     <div class="actions"><a class="btn btn-primary" href="#/add">Add property</a><a class="btn btn-line" href="#/messages">Messages <span class="badge" data-unread hidden></span></a></div>
     <div class="stats">${stats.map(([k, v]) => `<div class="panel">${k}<strong>${v}</strong></div>`).join('')}</div>
-    ${box('Listing performance (demo views)', mine.map(p => `<div class="bar"><span>${p.id}</span><span><i style="width:${p.views / max * 100}%"></i></span><span>${p.views}</span></div>`).join('') || '<p>No data yet.</p>')}
     ${box('Viewing requests', viewings.filter(v => find(v.propertyId)?.landlord.id === ME).map(v => `<div class="row"><div><strong>${esc(v.name)}</strong><br>${esc(find(v.propertyId).title)}: ${esc(v.date)}, ${esc(v.time)}</div></div>`).join('') || '<p>No viewing requests yet.</p>')}
     ${box('Customer enquiries', enquiries.map(c => `<div class="row"><div><strong>${esc(c.participantName)}</strong>${c.unreadCount ? ` <span class="badge">${c.unreadCount}</span>` : ''}<br>${esc(find(c.propertyId)?.title)}: ${esc(c.lastMessage)}</div><a class="btn btn-line" href="#/messages/${c.id}">Open conversation</a></div>`).join('') || '<p>No enquiries yet.</p>')}
     ${box('My properties', listingRows(sortProperties(mine, 'new')))}
@@ -460,8 +430,7 @@ function renderDashboard() {
   updateUnreadCount();
 }
 function removeProperty(id) {
-  if (!requireAuth('Sign in to manage your listings.') || find(id)?.landlord.id !== ME) return;
-  askConfirm('Remove this listing from the demo session?', 'Remove listing', () => {
+  askConfirm('Remove this listing?', 'Remove listing', () => {
     const i = properties.findIndex(p => p.id === id);
     if (i > -1) properties.splice(i, 1);
     for (let n = conversations.length - 1; n >= 0; n--) if (conversations[n].propertyId === id) conversations.splice(n, 1);
@@ -500,27 +469,26 @@ function renderViewings() {
   const mine = viewings.filter(v => v.userId === ME);
   $('#viewings').innerHTML = mine.map(v => {
     const p = find(v.propertyId);
-    const steps = [['Request saved', fmtDate(v.createdAt) + ' (demo, not sent)'], ['Landlord confirms', 'Waiting'], ['View the property', `Requested: ${v.date}, ${v.time}`], ['Make your decision', 'Verify before paying anything']];
+    const steps = [['Request saved', fmtDate(v.createdAt) + ' (not sent)'], ['Landlord confirms', 'Waiting'], ['View the property', `Requested: ${v.date}, ${v.time}`], ['Make your decision', 'Verify before paying anything']];
     return `<section class="panel"><p class="track-head"><strong>${esc(p.title)}</strong><br>Reference ${p.id}, ${priceText(p)} <button type="button" class="copy" data-copy="${p.id}">Copy</button></p>
       <ol class="steps">${steps.map(([t, d], i) => `<li class="${i ? '' : 'done'}"><strong>${t}</strong><span>${esc(d)}</span></li>`).join('')}</ol>
       <div class="actions"><a class="btn btn-line" href="#/property/${p.id}">View property</a><button type="button" class="btn btn-line" data-cancel="${v.id}">Cancel request</button></div></section>`;
   }).join('') || emptyState('calendar', 'No viewings yet', 'Open a property and choose “Request viewing”.');
 }
 function viewingForm(id) {
-  if (!requireAuth('Sign in to request a viewing.')) return;
+  if (!state.signedIn) { toast('Sign in to request a viewing.'); go('#/signin'); return; }
   const today = new Date().toLocaleDateString('en-CA');
-  openModal(`<h2>Request a viewing</h2><p>${esc(find(id).title)}. Demo only, nothing is sent.</p>
+  openModal(`<h2>Request a viewing</h2><p>${esc(find(id).title)}. Saved here only, not yet sent to the landlord.</p>
     <div class="field"><label for="v-date">Date</label><input id="v-date" type="date" min="${today}"><p class="error" id="err-v-date"></p></div>
     <div class="field"><label for="v-time">Time</label><input id="v-time" type="time"><p class="error" id="err-v-time"></p></div>
     <div class="field"><label for="v-note">Note (optional)</label><textarea id="v-note" rows="3" maxlength="300"></textarea></div>
     <div class="actions"><button type="button" class="btn btn-primary" data-send-view="${id}">Save request</button><button type="button" class="btn btn-line" data-close>Cancel</button></div>`);
 }
 function saveViewing(id) {
-  if (!requireAuth('Sign in to request a viewing.')) return;
   const today = new Date().toLocaleDateString('en-CA');
   if (!check([['v-date', val('v-date') >= today, 'Choose today or a later date.'], ['v-time', val('v-time'), 'Choose a time.']])) return;
   viewings.push({ id: 'v' + Date.now(), userId: ME, name: state.user.name, propertyId: id, date: val('v-date'), time: val('v-time'), note: val('v-note'), createdAt: new Date().toISOString() });
-  modal.close(); toast('Viewing request saved (demo).'); go('#/viewings');
+  modal.close(); toast('Viewing request saved, not sent.'); go('#/viewings');
 }
 function shareProperty(id) {
   const data = { title: find(id).title, url: location.href };
@@ -545,10 +513,11 @@ function initExtras() {
   $$('[data-chip]').forEach(b => b.addEventListener('click', () => {
     state.filters.category = b.dataset.chip; syncFilterForm(); renderProperties();
   }));
-  // Password resets are handled inside Clerk's sign-in window
   $('#reset-form').addEventListener('submit', e => {
     e.preventDefault();
-    openAuth('signIn');
+    const pass = $('#n-pass').value;
+    if (!check([['n-pass', pass.length >= 8, 'Use at least 8 characters.'], ['n-pass2', pass === $('#n-pass2').value, 'Passwords do not match.']])) return;
+    e.target.reset(); toast('Form is valid. Password reset is not available yet.'); go('#/signin');
   });
 }
 /* First screen on phones. It runs after route(), which closes any open dialog. */
@@ -653,7 +622,6 @@ function validatePropertyForm() {
 }
 function submitProperty(e) {
   e.preventDefault();
-  if (!requireAuth('Sign in to publish a property.')) return;
   if (!validatePropertyForm()) { $('#form-status').textContent = 'Not published. Fix the fields marked above.'; return; }
   const old = state.editingId ? find(state.editingId) : null;
   const category = val('f-category'), now = new Date().toISOString();
@@ -672,12 +640,12 @@ function submitProperty(e) {
     Object.assign(old, data); id = old.id;
   } else {
     id = 'AE-' + String(state.nextId++).padStart(3, '0');
-    properties.push({ ...data, id, type: '', extras: {}, landlord: LANDLORDS[ME], createdAt: now, featured: false, status: 'Available', views: 0, landmarks: 'Nearby landmarks have not been supplied.' });
+    properties.push({ ...data, id, type: '', extras: {}, landlord: LANDLORDS[ME], createdAt: now, featured: false, status: 'Available', landmarks: 'Nearby landmarks have not been supplied.' });
   }
   state.editingId = null; state.photos = [null, null];
   propertyForm.reset(); clearErrors(propertyForm);
   [1, 2].forEach(n => { $('#prev' + n).hidden = true; });
-  toast(old ? `Saved for this session: ${id}` : `Published in this demo session: ${id}`);
+  toast(old ? `Saved for this session: ${id}` : `Published for this session: ${id}`);
   openPropertyDetails(id);
 }
 
@@ -714,36 +682,34 @@ function askConfirm(question, label, action) {
   openModal(`<h2>${esc(question)}</h2><div class="actions"><button type="button" class="btn btn-primary" data-confirm>${esc(label)}</button><button type="button" class="btn btn-line" data-close autofocus>Cancel</button></div>`);
 }
 function reportForm(what) {
-  openModal(`<h2>Report ${esc(what)}</h2><p>Demonstration only. Nothing is sent.</p><div class="field"><label for="report-text">What is wrong?</label><textarea id="report-text" rows="4"></textarea><p class="error" id="err-report-text"></p></div>
-    <div class="actions"><button type="button" class="btn btn-primary" data-send-report>Submit demo report</button><button type="button" class="btn btn-line" data-close>Cancel</button></div>`);
+  openModal(`<h2>Report ${esc(what)}</h2><p>Reporting is not connected yet, so nothing will be sent.</p><div class="field"><label for="report-text">What is wrong?</label><textarea id="report-text" rows="4"></textarea><p class="error" id="err-report-text"></p></div>
+    <div class="actions"><button type="button" class="btn btn-primary" data-send-report>Submit report</button><button type="button" class="btn btn-line" data-close>Cancel</button></div>`);
 }
 
 // Messaging state
 const chat = { active: null, tab: 'all', query: '', attachment: null };
 
-// Demo conversations
+// Conversations
 const msg = (senderId, text, createdAt, read = true) => ({ id: 'm' + Math.random().toString(36).slice(2), senderId, text, createdAt, read });
-function conversation(id, propertyId, participantId, participantName, messages = [], ownerId = DEMO_OWNER) {
+function conversation(id, propertyId, participantId, participantName, messages = []) {
   const last = messages[messages.length - 1];
-  return { id, ownerId, propertyId, participantId, participantName, participantAvatar: '', blocked: false, messages,
+  return { id, propertyId, participantId, participantName, participantAvatar: '', blocked: false, messages,
     lastMessage: last?.text || '', lastMessageAt: last?.createdAt || new Date().toISOString(),
-    unreadCount: messages.filter(m => m.senderId !== ownerId && !m.read).length };
+    unreadCount: messages.filter(m => m.senderId !== ME && !m.read).length };
 }
 const conversations = [];
-let nextConversation = 4;
-const myConversations = () => conversations.filter(c => c.ownerId === ME);
-const findConversation = id => myConversations().find(c => c.id === id);
+let nextConversation = 1;
 
 // Unread message management
 function updateUnreadCount() {
-  const total = state.signedIn ? myConversations().filter(c => !c.blocked).reduce((n, c) => n + c.unreadCount, 0) : 0;
+  const total = state.signedIn ? conversations.filter(c => !c.blocked).reduce((n, c) => n + c.unreadCount, 0) : 0;
   $$('[data-unread]').forEach(b => { b.textContent = total; b.hidden = !total; b.setAttribute('aria-label', `${total} unread`); });
 }
 
 // Conversation rendering
 function filterConversations() {
   const q = chat.query.toLowerCase();
-  return myConversations()
+  return conversations
     .filter(c => (chat.tab === 'all' || c.unreadCount) && (!q || `${c.participantName} ${find(c.propertyId)?.title} ${c.lastMessage}`.toLowerCase().includes(q)))
     .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
 }
@@ -767,13 +733,13 @@ function renderMessages(c) {
     let extra = '';
     if (m.attachment?.type === 'image') extra = `<img src="${esc(m.attachment.url)}" alt="Attached image preview"><em>Local preview, not uploaded</em>`;
     if (m.attachment?.type === 'property') { const p = find(m.attachment.id); extra = p ? `<a href="#/property/${p.id}">Property ${p.id}: ${esc(p.title)}</a>` : ''; }
-    return `${sep}<div class="bubble ${out ? 'out' : ''}">${extra}${extra && m.text ? '<br>' : ''}${esc(m.text)}<small>${fmtTime(m.createdAt)}${out ? ', saved locally (demo)' : ''}</small></div>`;
+    return `${sep}<div class="bubble ${out ? 'out' : ''}">${extra}${extra && m.text ? '<br>' : ''}${esc(m.text)}<small>${fmtTime(m.createdAt)}${out ? ', not sent' : ''}</small></div>`;
   }).join('') || '<p class="empty">No messages yet. Write your enquiry below.</p>';
   $('#bubbles').scrollTop = $('#bubbles').scrollHeight;
   $$('#bubbles img').forEach(i => i.addEventListener('load', () => { $('#bubbles').scrollTop = $('#bubbles').scrollHeight; }));
 }
 function openConversation(id) {
-  const c = findConversation(id);
+  const c = conversations.find(x => x.id === id);
   if (chat.active !== c?.id) { clearAttachment(); $('#msg-text').value = ''; }
   chat.active = c?.id || null;
   $('#msg').classList.toggle('open', !!c);
@@ -815,7 +781,7 @@ function setAttachment(a) {
 }
 function sendMessage(e) {
   e?.preventDefault();
-  const c = findConversation(chat.active);
+  const c = conversations.find(x => x.id === chat.active);
   if (!c || c.blocked) return;
   const text = $('#msg-text').value.trim();
   if (!text && !chat.attachment) { $('#msg-error').textContent = 'Write a message before sending.'; return; }
@@ -828,10 +794,10 @@ function sendMessage(e) {
   clearAttachment(); renderMessages(c); renderConversations();
 }
 function chatAction(action) {
-  const c = findConversation(chat.active);
+  const c = conversations.find(x => x.id === chat.active);
   if (!c) return;
   $('.options').open = false;
-  if (action === 'profile') openModal(`<h2>${esc(c.participantName)}</h2><p>Demo profile, unverified. Private contact details are not shown.</p><button type="button" class="btn btn-line" data-close>Close</button>`);
+  if (action === 'profile') openModal(`<h2>${esc(c.participantName)}</h2><p>Unverified profile. Private contact details are not shown.</p><button type="button" class="btn btn-line" data-close>Close</button>`);
   if (action === 'report') reportForm('conversation');
   if (action === 'clear') askConfirm('Clear all messages in this conversation?', 'Clear messages', () => {
     Object.assign(c, { messages: [], lastMessage: '', unreadCount: 0 }); showMessages(c.id);
@@ -845,12 +811,11 @@ function chatAction(action) {
 // Property enquiry integration
 function createPropertyConversation(propertyId) {
   const p = find(propertyId);
-  if (!p) return;
-  if (!requireAuth('Sign in to message a landlord.')) return;
-  if (p.landlord.id === ME) return;
-  let c = myConversations().find(x => x.propertyId === p.id && x.participantId === p.landlord.id);
+  if (!p || p.landlord.id === ME) return;
+  if (!state.signedIn) { toast('Sign in to message a landlord.'); go('#/signin'); return; }
+  let c = conversations.find(x => x.propertyId === p.id && x.participantId === p.landlord.id);
   if (!c) {
-    c = conversation('c' + nextConversation++, p.id, p.landlord.id, p.landlord.name, [], ME);
+    c = conversation('c' + nextConversation++, p.id, p.landlord.id, p.landlord.name);
     conversations.push(c);
   }
   go('#/messages/' + c.id);
@@ -873,7 +838,7 @@ function initMessaging() {
     }
     setAttachment({ type: 'image', url: URL.createObjectURL(file) });
   });
-  const current = () => find(findConversation(chat.active)?.propertyId);
+  const current = () => find(conversations.find(c => c.id === chat.active)?.propertyId);
   $('#attach-photo').addEventListener('click', () => { const p = current(); if (p) setAttachment({ type: 'image', url: photo(p) }); });
   $('#attach-ref').addEventListener('click', () => { const p = current(); if (p) setAttachment({ type: 'property', id: p.id }); });
 }
@@ -900,7 +865,7 @@ function initEvents() {
     if (t.dataset.view) viewingForm(t.dataset.view);
     if (t.dataset.sendView) saveViewing(t.dataset.sendView);
     if (t.dataset.share) shareProperty(t.dataset.share);
-    if (t.dataset.cancel && requireAuth('Sign in to manage viewings.')) askConfirm('Cancel this viewing request?', 'Cancel request', () => {
+    if (t.dataset.cancel) askConfirm('Cancel this viewing request?', 'Cancel request', () => {
       viewings.splice(viewings.findIndex(v => v.id === t.dataset.cancel), 1); renderViewings();
     });
     if (t.dataset.message) createPropertyConversation(t.dataset.message);
@@ -910,9 +875,8 @@ function initEvents() {
     if (t.matches('[data-confirm]')) { modal.close(); confirmAction?.(); }
     if (t.matches('[data-send-report]')) {
       if (!$('#report-text').value.trim()) setError('report-text', 'Describe the problem.');
-      else { modal.close(); toast('Demo only: your report was not sent.'); }
+      else { modal.close(); toast('Your report was not sent. Reporting is not connected yet.'); }
     }
-    if (t.matches('[data-demo-login]')) { e.preventDefault(); openAuth('signIn'); } // no demo bypass
   });
 
   $('#hero-search').addEventListener('submit', e => {
@@ -938,165 +902,25 @@ function initEvents() {
 
   $('#signin-form').addEventListener('submit', e => {
     e.preventDefault();
-    openAuth('signIn');
+    if (!check([['s-email', isEmail(val('s-email')), 'Enter a valid email.'], ['s-pass', $('#s-pass').value, 'Enter a password.']])) return;
+    state.user.email = val('s-email');
+    state.user.name = LANDLORDS[ME].name = state.user.name || state.user.email.split('@')[0];
+    e.target.reset(); state.signedIn = true; updateUnreadCount();
+    toast('Signed in for this session. Passwords are not checked yet.'); go('#/profile');
   });
   $('#register-form').addEventListener('submit', e => {
     e.preventDefault();
-    const terms = $('#r-terms');
-    if (terms && !check([['r-terms', terms.checked, 'Accept the terms to continue.']])) return;
-    openAuth('signUp');
+    const pass = $('#r-pass').value;
+    if (!check([
+      ['r-name', val('r-name'), 'Enter a display name.'],
+      ['r-email', isEmail(val('r-email')), 'Enter a valid email.'],
+      ['r-pass', pass.length >= 8, 'Use at least 8 characters.'],
+      ['r-pass2', pass && pass === $('#r-pass2').value, 'Passwords do not match.'],
+      ['r-terms', $('#r-terms').checked, 'Accept the terms to continue.']
+    ])) return;
+    e.target.reset();
+    toast('Registration is not available yet. No account was created.');
   });
-}
-
-// Authentication (Clerk)
-const AUTH_ERROR = 'Sign-in could not load. Check your connection and refresh the page.';
-const AUTH_LOADING = '<div class="empty"><h1>Checking your account</h1><p>Please wait a moment.</p></div>';
-
-const viewOf = selector => $(selector)?.closest('.view')?.id.replace('view-', '');
-const authViews = () => [viewOf('#signin-form'), viewOf('#register-form'), viewOf('#reset-form')].filter(Boolean);
-
-/* Clerk replaces the demo email and password boxes. This hides them without editing the HTML. */
-function prepareAuthForms() {
-  $$('#signin-form input, #register-form input, #reset-form input').forEach(input => {
-    if (input.id === 'r-terms' || ['submit', 'button', 'hidden'].includes(input.type)) return;
-    let box = input.closest('.field') || input.closest('label') || input;
-    if (box.querySelector('button[type="submit"], button:not([type]), input[type="submit"]')) box = input;
-    box.style.display = 'none';
-    input.disabled = true;
-    const label = input.id && $(`label[for="${input.id}"]`);
-    if (label) label.style.display = 'none';
-    const toggle = input.nextElementSibling; // the "Show password" button
-    if (toggle?.matches('button.link')) toggle.style.display = 'none';
-  });
-  $$('[data-demo-login]').forEach(b => { if (/demo/i.test(b.textContent)) b.style.display = 'none'; });
-}
-
-function requireAuth(message) {
-  if (state.signedIn) return true;
-  if (!state.authReady) { toast(state.authError ? AUTH_ERROR : 'Still checking your sign-in. Try again in a moment.'); return false; }
-  toast(message);
-  openAuth('signIn');
-  return false;
-}
-
-function openAuth(mode) {
-  if (!state.authReady) return toast(state.authError ? AUTH_ERROR : 'Sign-in is still loading. Try again in a moment.');
-  if (state.signedIn) return go('#/profile');
-  // Open dialogs sit above everything else, so close them before Clerk's window opens
-  [drawer, modal, $('#welcome')].forEach(d => { if (d?.open) d.close(); });
-  const name = location.hash.slice(2).split(/[/?]/)[0];
-  const stay = location.hash.startsWith('#/') && name && !authViews().includes(name);
-  const url = location.origin + location.pathname + (stay ? location.hash : '#/profile');
-  const options = { forceRedirectUrl: url, signUpForceRedirectUrl: url, signInForceRedirectUrl: url };
-  try {
-    if (mode === 'signUp') window.Clerk.openSignUp(options);
-    else window.Clerk.openSignIn(options);
-  } catch (error) {
-    console.error('Clerk could not open:', error);
-    toast('Could not open the sign-in window. Refresh and try again.');
-  }
-}
-
-async function signOut() {
-  if (!state.authReady) return toast(AUTH_ERROR);
-  const button = $('#signout');
-  if (button) button.disabled = true;
-  try {
-    await window.Clerk.signOut({ redirectUrl: location.origin + location.pathname + '#/home' });
-    syncUser(window.Clerk.user);
-    toast('You are signed out.');
-  } catch (error) {
-    console.error('Sign-out failed:', error);
-    if (button) button.disabled = false;
-    toast('Sign-out failed. Check your connection and try again.');
-  }
-}
-
-async function updateName(e) {
-  e.preventDefault();
-  const name = $('#p-name').value.trim();
-  if (!name) return toast('Enter a display name.');
-  if (!requireAuth('Sign in to update your name.')) return;
-  const [firstName, ...rest] = name.split(/\s+/);
-  try {
-    await window.Clerk.user.update({ firstName, lastName: rest.join(' ') });
-    syncUser(window.Clerk.user);
-    toast('Name updated.');
-  } catch (error) {
-    console.error('Name update failed:', error);
-    toast(error?.errors?.[0]?.longMessage || 'Name could not be updated.');
-  }
-}
-
-/* Removes one account's private screen content before another person uses this tab. */
-function clearAccountScreens() {
-  state.saved = new Set();
-  state.editingId = null; state.photos = [null, null];
-  propertyForm.reset(); clearErrors(propertyForm);
-  [1, 2].forEach(n => { $('#prev' + n).hidden = true; });
-  $('#form-title').textContent = 'Add property';
-  $('#publish').textContent = 'Publish listing';
-  $('#form-status').textContent = '';
-  chat.active = null; chat.query = ''; clearAttachment();
-  $('#conv-q').value = ''; $('#msg-text').value = '';
-  ['#profile', '#dashboard', '#viewings', '#saved', '#conv-list', '#bubbles', '#chat-head'].forEach(id => { $(id).innerHTML = ''; });
-  confirmAction = null;
-  if (modal.open) modal.close();
-}
-
-/* Copies the Clerk user into the app state. Safe to call many times. */
-function syncUser(user) {
-  const firstLoad = !state.authReady;
-  const email = user?.primaryEmailAddress?.emailAddress || '';
-  const next = user
-    ? { id: user.id, name: user.fullName || user.username || email.split('@')[0] || 'Androva user', email }
-    : { id: '', name: '', email: '' };
-  if (!firstLoad && next.id === state.user.id && next.name === state.user.name && next.email === state.user.email) return;
-
-  if (state.user.id && state.user.id !== next.id) clearAccountScreens();
-  state.authReady = true;
-  state.authError = false;
-  state.signedIn = !!user;
-  state.user = next;
-  ME = next.id;
-  if (user) {
-    const since = String(new Date(user.createdAt || Date.now()).getFullYear());
-    LANDLORDS[ME] = Object.assign(LANDLORDS[ME] || { id: ME, bio: 'Landlord profile.', since }, { name: next.name });
-    if ($('#welcome').open) $('#welcome').close();
-  }
-  refreshAuthUI();
-}
-
-function refreshAuthUI() {
-  updateUnreadCount();
-  if (location.hash && !location.hash.startsWith('#/')) return;
-  const [name, id] = location.hash.slice(2).split('?')[0].split('/');
-  // Public pages are updated in place, so scrolling and open dialogs are not disturbed
-  if (!name || name === 'home') renderHome();
-  else if (name === 'property') renderPropertyDetails(id);
-  else if (name !== 'explore') route();
-}
-
-async function initAuth() {
-  // The Clerk scripts use "defer", so wait until the page has finished loading
-  if (document.readyState !== 'complete') await new Promise(done => window.addEventListener('load', done, { once: true }));
-  const fail = error => {
-    console.error('Clerk failed to load:', error);
-    state.authError = true;
-    refreshAuthUI();
-    toast(AUTH_ERROR);
-  };
-  const slow = setTimeout(() => fail(new Error('Timed out')), 20000);
-  try {
-    if (!window.Clerk || !window.__internal_ClerkUICtor) throw new Error('Clerk scripts are missing or blocked');
-    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-    clearTimeout(slow);
-    window.Clerk.addListener(({ user }) => { if (user !== undefined) syncUser(user); });
-    syncUser(window.Clerk.user);
-  } catch (error) {
-    clearTimeout(slow);
-    fail(error);
-  }
 }
 
 // 16. Application initialization
@@ -1104,13 +928,11 @@ function init() {
   initEvents();
   initMessaging();
   initExtras();
-  prepareAuthForms(); // after initExtras, which adds the "Show password" buttons
   renderCommunity();
   renderCategories();
   initHero();
   updateUnreadCount();
   route();
   showWelcome();
-  initAuth();
 }
 init();
