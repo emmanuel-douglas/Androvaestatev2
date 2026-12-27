@@ -32,28 +32,7 @@ const LANDLORDS = {}
 const daysAgo = (d, h = 0) => new Date(Date.now() - d * 864e5 - h * 36e5).toISOString();
 
 // [title, category, type, Rent|Buy, price, district, area, beds, baths, size m², landlord, age in days, featured]
-const ROWS = [
-  ['Family house with garden', 'Houses', 'Family house', 'Rent', 850000, 'Lilongwe', 'Area 43', 3, 2, 180, DEMO_OWNER, 2, 1],
-  ['Hillside villa with wide veranda', 'Houses', 'Villa', 'Buy', 245000000, 'Blantyre', 'Nyambadwe', 4, 3, 320, 'L-1', 5, 1],
-  ['Compact two-bedroom home', 'Houses', 'Family house', 'Rent', 280000, 'Kasungu', 'Town area', 2, 1, 90, 'L-1', 1, 0],
-  ['Lakeview-road family home', 'Houses', 'Family house', 'Buy', 98000000, 'Mzuzu', 'Chimaliro', 3, 2, 170, 'L-1', 12, 0],
-  ['Quiet house near the plateau', 'Houses', 'Family house', 'Rent', 450000, 'Zomba', 'Chikanda', 3, 1, 130, 'L-1', 8, 1],
-  ['Modern two-bedroom flat', 'Apartments', 'Flat', 'Rent', 520000, 'Lilongwe', 'Area 47', 2, 2, 85, DEMO_OWNER, 3, 1],
-  ['Bright studio near town', 'Apartments', 'Studio', 'Rent', 190000, 'Blantyre', 'Namiwawa', 1, 1, 38, 'L-3', 0, 0],
-  ['Three-bedroom upper-floor apartment', 'Apartments', 'Flat', 'Buy', 115000000, 'Lilongwe', 'Area 10', 3, 2, 125, 'L-3', 16, 0],
-  ['One-bedroom flat with balcony', 'Apartments', 'Flat', 'Rent', 240000, 'Mzuzu', 'Katoto', 1, 1, 52, 'L-3', 6, 0],
-  ['Garden-block apartment', 'Apartments', 'Flat', 'Rent', 310000, 'Zomba', 'Matawale', 2, 1, 70, 'L-3', 21, 0],
-  ['Residential plot on a gentle slope', 'Land', 'Residential plot', 'Buy', 18500000, 'Lilongwe', 'Area 49', 0, 0, 800, DEMO_OWNER, 4, 0],
-  ['Farm land with road frontage', 'Land', 'Farm land', 'Buy', 32000000, 'Kasungu', 'Outskirts', 0, 0, 20000, 'L-2', 9, 1],
-  ['Corner commercial plot', 'Land', 'Commercial plot', 'Buy', 45000000, 'Mzuzu', 'Luwinga', 0, 0, 1100, 'L-2', 30, 0],
-  ['Leasable garden plot', 'Land', 'Farm land', 'Rent', 75000, 'Zomba', 'Domasi', 0, 0, 4000, 'L-2', 14, 0],
-  ['Serviced housing plot', 'Land', 'Residential plot', 'Buy', 27000000, 'Blantyre', 'Chigumula', 0, 0, 900, 'L-2', 2, 0],
-  ['Street-facing retail shop', 'Shops', 'Retail shop', 'Rent', 400000, 'Lilongwe', 'Area 3', 0, 0, 60, DEMO_OWNER, 7, 0],
-  ['Corner shop with storeroom', 'Shops', 'Retail shop', 'Rent', 650000, 'Blantyre', 'Limbe', 0, 0, 95, 'L-2', 11, 0],
-  ['Market-side trading space', 'Shops', 'Retail shop', 'Rent', 150000, 'Kasungu', 'Trading centre', 0, 0, 24, 'L-2', 18, 0],
-  ['Shop unit for sale', 'Shops', 'Retail shop', 'Buy', 52000000, 'Mzuzu', 'City centre', 0, 0, 72, 'L-2', 25, 0],
-  ['Small shop near the bus stage', 'Shops', 'Retail shop', 'Rent', 180000, 'Zomba', 'Town centre', 0, 0, 30, 'L-2', 1, 0]
-];
+const ROWS = [];
 
 function extrasFor(category, i) {
   if (category === 'Houses') return { 'Land size': `${400 + i * 60} m²`, Parking: '2 vehicles', Furnishing: 'Unfurnished' };
