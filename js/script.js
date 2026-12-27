@@ -480,10 +480,7 @@ const EMPTY_ART = {
 const drawing = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMPTY_ART[name]}"/></svg>`;
 const emptyState = (name, title, text) => `<div class="empty"><div class="art">${drawing(name)}</div><h2>${title}</h2><p>${text}</p><a class="btn btn-primary" href="#/explore">Explore properties</a></div>`;
 
-const viewings = [
-  { id: 'v1', userId: DEMO_OWNER, name: 'Demo User', propertyId: 'AE-002', date: '2027-01-09', time: '10:00', note: '', createdAt: daysAgo(1) },
-  { id: 'v2', userId: 'C-1', name: 'Demo Customer One', propertyId: 'AE-001', date: '2027-01-12', time: '14:00', note: '', createdAt: daysAgo(0, 4) }
-];
+const viewings = [];
 
 function renderSaved() {
   const list = properties.filter(p => state.saved.has(p.id));
