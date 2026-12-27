@@ -729,11 +729,7 @@ function conversation(id, propertyId, participantId, participantName, messages =
     lastMessage: last?.text || '', lastMessageAt: last?.createdAt || new Date().toISOString(),
     unreadCount: messages.filter(m => m.senderId !== ownerId && !m.read).length };
 }
-const conversations = [
-  conversation('c1', 'AE-002', 'L-1', 'Demo Landlord A', [msg(DEMO_OWNER, 'Hello, is this villa still available?', daysAgo(1, 3)), msg('L-1', 'Sample reply: yes, viewing can be arranged.', daysAgo(0, 5), false)]),
-  conversation('c2', 'AE-001', 'C-1', 'Demo Customer One', [msg('C-1', 'Sample enquiry: is the deposit negotiable?', daysAgo(0, 2), false)]),
-  conversation('c3', 'AE-016', 'C-2', 'Demo Customer Two', [msg('C-2', 'Sample enquiry about the shop floor area.', daysAgo(3)), msg(DEMO_OWNER, 'It is about 60 square metres.', daysAgo(2))])
-];
+const conversations = [];
 let nextConversation = 4;
 const myConversations = () => conversations.filter(c => c.ownerId === ME);
 const findConversation = id => myConversations().find(c => c.id === id);
