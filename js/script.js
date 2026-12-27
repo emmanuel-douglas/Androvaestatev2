@@ -14,7 +14,7 @@ const state = {
   user: { id: '', name: '', email: '' },
   filters: { ...EMPTY_FILTERS },
   editingId: null,
-  nextId: 21,
+  nextId: 1,
   photos: [null, null],
   saved: new Set()
 };
