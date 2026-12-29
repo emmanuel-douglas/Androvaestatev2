@@ -1,13 +1,25 @@
-// Cloudflare R2 through Worker bindings: no storage keys exist anywhere.
-// PHOTOS is public (listing photos). MESSAGE_FILES stays private.
-import { env } from 'cloudflare:workers';
+// Cloudflare R2 through its S3-compatible API (works on Vercel). Keys stay on the server.
+// R2_BUCKET_NAME is public (listing photos). R2_MESSAGES_BUCKET_NAME stays private.
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { ApiError } from './http.js';
 
 export const MAX_BYTES = 2 * 1024 * 1024;
+const BUCKETS = { PHOTOS: 'R2_BUCKET_NAME', MESSAGE_FILES: 'R2_MESSAGES_BUCKET_NAME' };
+let client;
 
-function bucket(name) {
-  if (!env[name]) throw new ApiError(503, 'Image storage is not configured yet.');
-  return env[name];
+// Returns the S3 client and bucket name, or a clear error if settings are missing
+function storage(name) {
+  const e = process.env;
+  const Bucket = e[BUCKETS[name]];
+  if (!e.R2_ACCOUNT_ID || !e.R2_ACCESS_KEY_ID || !e.R2_SECRET_ACCESS_KEY || !Bucket) {
+    throw new ApiError(503, 'Image storage is not configured yet.');
+  }
+  client ??= new S3Client({
+    region: 'auto',
+    endpoint: `https://${e.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId: e.R2_ACCESS_KEY_ID, secretAccessKey: e.R2_SECRET_ACCESS_KEY }
+  });
+  return { client, Bucket };
 }
 function publicBase() {
   if (!process.env.R2_PUBLIC_URL) throw new ApiError(503, 'Image storage is not configured yet.');
@@ -32,21 +44,27 @@ export async function readImage(file) {
 }
 
 export async function putImage(binding, folder, image) {
+  const { client, Bucket } = storage(binding);
   const key = `${folder}/${crypto.randomUUID()}.${image.ext}`;
-  await bucket(binding).put(key, image.buffer, { httpMetadata: { contentType: image.mime } });
+  await client.send(new PutObjectCommand({ Bucket, Key: key, Body: image.buffer, ContentType: image.mime }));
   return key;
 }
 
 export async function getMessageFile(key) {
-  const object = await bucket('MESSAGE_FILES').get(key);
-  if (!object) throw new ApiError(404, 'Photo not found.');
-  return new Uint8Array(await object.arrayBuffer());
+  const { client, Bucket } = storage('MESSAGE_FILES');
+  const object = await client.send(new GetObjectCommand({ Bucket, Key: key }));
+  return Buffer.from(await object.Body.transformToByteArray());
 }
 
 export async function deleteImages(binding, keys) {
   if (!keys.length) return;
-  try { await bucket(binding).delete(keys); }
-  catch (error) { console.error('R2 delete failed:', error.message); }
+  try {
+    const { client, Bucket } = storage(binding);
+    const results = await Promise.allSettled(keys.map(Key => client.send(new DeleteObjectCommand({ Bucket, Key }))));
+    results.filter(r => r.status === 'rejected').forEach(r => console.error('R2 delete failed:', r.reason?.message));
+  } catch (error) {
+    console.error('R2 delete failed:', error.message);
+  }
 }
 
 // The R2 key of one of this user's own listing photos, or null for any other address
@@ -62,7 +80,9 @@ export async function checkListingPhotos(keys, userId) {
       !keys.every(k => typeof k === 'string' && k.startsWith(`listings/${userId}/`))) {
     throw new ApiError(400, 'Exactly two photographs are required.');
   }
-  const found = await Promise.all(keys.map(k => bucket('PHOTOS').head(k)));
+  const { client, Bucket } = storage('PHOTOS');
+  const found = await Promise.all(keys.map(Key => client.send(new HeadObjectCommand({ Bucket, Key }))
+    .then(object => ({ size: object.ContentLength }), () => null)));
   if (found.some(o => !o)) throw new ApiError(400, 'A photo upload was not found. Choose the photos again.');
   if (found[0].size + found[1].size > MAX_BYTES) throw new ApiError(413, 'The two photos together must not exceed 2 MB.');
   return keys.map(photoUrl);
