@@ -7,11 +7,11 @@ export default handler('GET', async () => {
   const passes = async sql => { try { await query(sql); return true; } catch { return false; } };
   return {
     databaseReady: await passes('SELECT landlord_id, image_1 FROM properties LIMIT 1'),
-profileColumnReady: await passes('SELECT updated_at FROM public.users LIMIT 1'),
     migrationApplied: await passes('SELECT p.landlord_name, (SELECT count(*) FROM reports) FROM properties p LIMIT 1'),
     clerkConfigured: has('CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY', 'APP_URL'),
-    r2Configured: has('R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME', 'R2_PUBLIC_URL'),
-    messagePhotosConfigured: has('R2_MESSAGES_BUCKET_NAME'),
+    storageConfigured: has('NEON_STORAGE_ENDPOINT', 'NEON_STORAGE_REGION', 'NEON_STORAGE_ACCESS_KEY_ID',
+      'NEON_STORAGE_SECRET_ACCESS_KEY', 'NEON_PHOTOS_BUCKET'),
+    messagePhotosConfigured: has('NEON_MESSAGES_BUCKET'),
     emailConfigured: has('RESEND_API_KEY', 'RESEND_FROM_EMAIL')
   };
 });
