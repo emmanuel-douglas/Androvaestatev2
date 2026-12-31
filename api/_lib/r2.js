@@ -1,29 +1,36 @@
-// Cloudflare R2 through its S3-compatible API (works on Vercel). Keys stay on the server.
-// R2_BUCKET_NAME is public (listing photos). R2_MESSAGES_BUCKET_NAME stays private.
+// Neon Object Storage through its S3-compatible API. (The file name is kept so imports do not change.)
+// Keys stay on the server. The photos bucket is public-read; the messages bucket is private.
 import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { ApiError } from './http.js';
 
 export const MAX_BYTES = 2 * 1024 * 1024;
-const BUCKETS = { PHOTOS: 'R2_BUCKET_NAME', MESSAGE_FILES: 'R2_MESSAGES_BUCKET_NAME' };
+const BUCKETS = { PHOTOS: 'NEON_PHOTOS_BUCKET', MESSAGE_FILES: 'NEON_MESSAGES_BUCKET' };
 let client;
+
+const endpoint = () => (process.env.NEON_STORAGE_ENDPOINT || '').trim().replace(/\/$/, '');
+const notConfigured = () => new ApiError(503, 'Image storage is not configured yet.');
 
 // Returns the S3 client and bucket name, or a clear error if settings are missing
 function storage(name) {
   const e = process.env;
   const Bucket = e[BUCKETS[name]];
-  if (!e.R2_ACCOUNT_ID || !e.R2_ACCESS_KEY_ID || !e.R2_SECRET_ACCESS_KEY || !Bucket) {
-    throw new ApiError(503, 'Image storage is not configured yet.');
+  if (!endpoint() || !e.NEON_STORAGE_REGION || !e.NEON_STORAGE_ACCESS_KEY_ID || !e.NEON_STORAGE_SECRET_ACCESS_KEY || !Bucket) {
+    throw notConfigured();
   }
   client ??= new S3Client({
-    region: 'auto',
-    endpoint: `https://${e.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId: e.R2_ACCESS_KEY_ID, secretAccessKey: e.R2_SECRET_ACCESS_KEY }
+    region: e.NEON_STORAGE_REGION,
+    endpoint: endpoint(),
+    forcePathStyle: true, // required by Neon
+    requestChecksumCalculation: 'WHEN_REQUIRED', // as in Neon's quickstart
+    credentials: { accessKeyId: e.NEON_STORAGE_ACCESS_KEY_ID, secretAccessKey: e.NEON_STORAGE_SECRET_ACCESS_KEY }
   });
   return { client, Bucket };
 }
+
+// Public address of the photos bucket, or null when not configured
 function publicBase() {
-  if (!process.env.R2_PUBLIC_URL) throw new ApiError(503, 'Image storage is not configured yet.');
-  return process.env.R2_PUBLIC_URL.replace(/\/$/, '');
+  const bucket = process.env.NEON_PHOTOS_BUCKET;
+  return endpoint() && bucket ? `${endpoint()}/${bucket}` : null;
 }
 
 // Detect the real type from the file's first bytes, not the name
@@ -46,7 +53,9 @@ export async function readImage(file) {
 export async function putImage(binding, folder, image) {
   const { client, Bucket } = storage(binding);
   const key = `${folder}/${crypto.randomUUID()}.${image.ext}`;
-  await client.send(new PutObjectCommand({ Bucket, Key: key, Body: image.buffer, ContentType: image.mime }));
+  // Listing photos never change under the same name, so browsers may keep them (saves downloads)
+  const CacheControl = binding === 'PHOTOS' ? 'public, max-age=86400' : 'private, no-store';
+  await client.send(new PutObjectCommand({ Bucket, Key: key, Body: image.buffer, ContentType: image.mime, CacheControl }));
   return key;
 }
 
@@ -67,12 +76,16 @@ export async function deleteImages(binding, keys) {
   }
 }
 
-// The R2 key of one of this user's own listing photos, or null for any other address
+// The storage key of one of this user's own listing photos, or null for any other address
 export function ownPhotoKey(url, userId) {
-  const base = process.env.R2_PUBLIC_URL?.replace(/\/$/, '');
+  const base = publicBase();
   return base && url?.startsWith(`${base}/listings/${userId}/`) ? url.slice(base.length + 1) : null;
 }
-export const photoUrl = key => `${publicBase()}/${key}`;
+export function photoUrl(key) {
+  const base = publicBase();
+  if (!base) throw notConfigured();
+  return `${base}/${key}`;
+}
 
 // Checks that two uploaded keys belong to this user and fit the 2 MB rule
 export async function checkListingPhotos(keys, userId) {
