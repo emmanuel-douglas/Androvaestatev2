@@ -3,6 +3,6 @@ import { rm, mkdir, cp } from 'node:fs/promises';
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist');
-for (const item of ['index.html', 'favicon.png', '_headers', 'css', 'js', 'images']) {
+for (const item of ['index.html', 'favicon.png', 'css', 'js', 'images']) {
   await cp(item, `dist/${item}`, { recursive: true });
 }
