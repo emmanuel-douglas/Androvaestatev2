@@ -1,5 +1,4 @@
-// Worker entry point: picks the handler for each /api address. Logic lives in api/.
-import { run } from './adapter.js';
+// Route table used by api/router.js: which handler serves each /api address.
 import config from '../api/config.js';
 import health from '../api/health.js';
 import reports from '../api/reports.js';
@@ -43,13 +42,3 @@ export const routes = new Map([
   ['/api/profile/get', profileGet],
   ['/api/profile/update', profileUpdate]
 ]);
-
-export default {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    const handler = routes.get(pathname);
-    if (handler) return run(handler, request);
-    if (pathname.startsWith('/api/')) return Response.json({ success: false, error: 'Not found.' }, { status: 404 });
-    return env.ASSETS.fetch(request);
-  }
-};

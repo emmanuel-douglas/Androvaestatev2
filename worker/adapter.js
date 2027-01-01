@@ -1,4 +1,4 @@
-// Lets the handler files in api/ (req, res) run inside a Cloudflare Worker.
+// Lets the handler files in api/ (req, res) run behind api/router.js.
 const MAX_REQUEST = 3 * 1024 * 1024;
 const json = (status, error) => Response.json({ success: false, error }, { status, headers: { 'Cache-Control': 'no-store' } });
 
