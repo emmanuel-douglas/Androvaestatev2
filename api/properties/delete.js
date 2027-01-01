@@ -3,7 +3,8 @@ import { handler, ApiError } from '../_lib/http.js';
 import { query, transaction } from '../_lib/database.js';
 import { requireUser } from '../_lib/clerk.js';
 import { textId } from '../_lib/validate.js';
-import { deleteImages, ownPhotoKey } from '../_lib/r2.js';
+import { ownPhotoKey } from '../_lib/storage.js';
+import { deleteUnusedPhotos } from '../_lib/photos.js';
 
 export default handler('DELETE', async req => {
   const user = await requireUser(req);
@@ -18,6 +19,6 @@ export default handler('DELETE', async req => {
     ['DELETE FROM properties WHERE id = $1 AND landlord_id = $2', [id, user.id]]
   ]);
   const keys = [rows[0].image_1, rows[0].image_2].map(url => ownPhotoKey(url, user.id)).filter(Boolean);
-  await deleteImages('PHOTOS', keys);
+  await deleteUnusedPhotos(keys);
   return { id };
 });

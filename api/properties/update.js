@@ -3,7 +3,8 @@ import { handler, ApiError } from '../_lib/http.js';
 import { query } from '../_lib/database.js';
 import { requireUser } from '../_lib/clerk.js';
 import { body, property, textId, oneOf } from '../_lib/validate.js';
-import { checkListingPhotos, deleteImages, ownPhotoKey } from '../_lib/r2.js';
+import { checkListingPhotos, ownPhotoKey } from '../_lib/storage.js';
+import { photoInUse, deleteUnusedPhotos } from '../_lib/photos.js';
 
 export default handler('PATCH', async req => {
   const user = await requireUser(req);
@@ -16,6 +17,10 @@ export default handler('PATCH', async req => {
   const status = oneOf(input.status || 'active', ['active', 'rented', 'sold', 'hidden'], 'status');
   const photos = input.photoKeys?.length ? await checkListingPhotos(input.photoKeys, user.id) : null;
 
+  for (const key of photos ? input.photoKeys : []) {
+    if (await photoInUse(key, id)) throw new ApiError(409, 'These photos already belong to another listing.');
+  }
+
   await query(
     `UPDATE properties SET title=$3, category=$4, listing_type=$5, location=$6, price=$7, description=$8,
        bedrooms=$9, bathrooms=$10, size=$11, amenities=$12::jsonb, landlord_name=$13, phone=$14, status=$15,
@@ -27,7 +32,7 @@ export default handler('PATCH', async req => {
 
   if (photos) {
     const old = [owned[0].image_1, owned[0].image_2].filter(url => !photos.includes(url));
-    await deleteImages('PHOTOS', old.map(url => ownPhotoKey(url, user.id)).filter(Boolean));
+    await deleteUnusedPhotos(old.map(url => ownPhotoKey(url, user.id)).filter(Boolean));
   }
   return { id };
 });

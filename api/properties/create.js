@@ -3,7 +3,8 @@ import { handler, ApiError } from '../_lib/http.js';
 import { query } from '../_lib/database.js';
 import { requireUser } from '../_lib/clerk.js';
 import { body, property } from '../_lib/validate.js';
-import { checkListingPhotos } from '../_lib/r2.js';
+import { checkListingPhotos } from '../_lib/storage.js';
+import { photoInUse } from '../_lib/photos.js';
 import { sendEmail } from '../_lib/resend.js';
 
 export default handler('POST', async req => {
@@ -12,8 +13,9 @@ export default handler('POST', async req => {
   const p = property(input);
   const [first, second] = await checkListingPhotos(input.photoKeys, user.id);
 
-  const used = await query('SELECT 1 FROM properties WHERE image_1 IN ($1,$2) OR image_2 IN ($1,$2)', [first, second]);
-  if (used.length) throw new ApiError(409, 'These photos already belong to a listing.');
+  for (const key of input.photoKeys) {
+    if (await photoInUse(key)) throw new ApiError(409, 'These photos already belong to a listing.');
+  }
 
   // One row holds the listing and both photos, so they are saved together or not at all
   const id = crypto.randomUUID();
