@@ -1,10 +1,10 @@
 // POST multipart form with two "photos" files.
 // DELETE { keys: [] } removes uploads that no listing uses.
 import { handler, ApiError } from '../_lib/http.js';
-import { query } from '../_lib/database.js';
 import { requireUser } from '../_lib/clerk.js';
 import { body } from '../_lib/validate.js';
-import { readImage, putImage, deleteImages, photoUrl, MAX_BYTES } from '../_lib/r2.js';
+import { readImage, putImage, deleteImages, isOwnKey, MAX_BYTES } from '../_lib/storage.js';
+import { deleteUnusedPhotos } from '../_lib/photos.js';
 
 const upload = handler('POST', async req => {
   const user = await requireUser(req);
@@ -26,15 +26,8 @@ const discard = handler('DELETE', async req => {
   const user = await requireUser(req);
   const list = body(req).keys;
   const keys = (Array.isArray(list) ? list : [])
-    .filter(k => typeof k === 'string' && k.startsWith(`listings/${user.id}/`)).slice(0, 2);
-  const unused = [];
-  for (const key of keys) {
-    const url = photoUrl(key);
-    const used = await query('SELECT 1 FROM properties WHERE image_1 = $1 OR image_2 = $1', [url]);
-    if (!used.length) unused.push(key);
-  }
-  await deleteImages('PHOTOS', unused);
-  return { removed: unused.length };
+    .filter(k => isOwnKey(k, user.id)).slice(0, 2);
+  return { removed: await deleteUnusedPhotos(keys) };
 });
 
 export default (req, res) => (req.method === 'DELETE' ? discard : upload)(req, res);
