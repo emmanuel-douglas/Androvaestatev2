@@ -1,0 +1,31 @@
+2.2.2 (1 January 2027)
+- Security fix: photo keys must match the exact format the app creates (blocks "../" paths).
+
+2.2.1 (1 January 2027)
+- r2.js renamed to storage.js; last Cloudflare code removed.
+- Fixed: an edit could reuse another listing's photo, so deleting one listing could break the other.
+- Storage outages are no longer reported as "upload not found".
+- Tested with stand-in services only.
+
+2.2.0 (31 December 2026)
+- Photo storage moved to Neon Object Storage. One Vercel function (api/router.js).
+- Removed wrangler, wrangler.jsonc, _headers and .dev.vars.example.
+- Not yet tested against real Neon storage or a Vercel preview.
+
+ANDROVA ESTATE V2 - 2.1.0 (28 December 2026)
+- Hosting and backend moved to Cloudflare (Static Assets + Worker). Vercel removed.
+- Queries adapted to the existing Neon tables; additive migration 002.
+- R2 bindings replace access keys; message photos moved to a private bucket.
+- File uploads are sent as files instead of base64. Resend called over HTTP.
+
+TESTED (stand-in Clerk, database and R2; Node, not the Cloudflare runtime)
+- Syntax of all JavaScript.
+- All 20 routes respond; signed-out requests to private routes tried were refused; photo count and size rules.
+- Browser at 360px and 1280px: screens load without page errors or sideways scroll;
+  publishing with two photos and sending a message with a photo reach the server.
+
+NOT TESTED
+- wrangler build, deployment, or anything inside the Cloudflare runtime; CPU time.
+- npm install.
+- Real Neon: no SQL has been run, including the migration.
+- Real Clerk sign-in, real R2, real Resend.
