@@ -10,7 +10,7 @@ Clerk = sign-in. Resend = email.
 | `index.html`, `css/`, `js/` | Website, built into `dist/` by `build.mjs` |
 | `api/router.js` | The only Vercel Function |
 | `worker/index.js`, `worker/adapter.js` | Route table and request adapter used by the router. Keep them |
-| `api/`, `api/_lib/` | Handlers and service connections (`_lib/r2.js` now talks to Neon storage) |
+| `api/`, `api/_lib/` | Handlers and service connections (`_lib/storage.js` is Neon storage, `_lib/photos.js` protects used photos) |
 | `database/` | Audit queries, baseline schema, migration |
 
 ## Environment variables
@@ -35,3 +35,10 @@ Vercel Hobby is for non-commercial use.
 
 ## Known limitations
 Polling, not realtime. No rate limiting. No photo compression. Privacy and Terms are drafts.
+
+## Deployment checklist
+1. Neon: create a branch named `preview`; run the migration there; create both buckets and a credential there.
+2. Vercel: add the variables for **Preview** only, using the preview branch's values.
+3. GitHub: upload to a branch named `neon-storage` (not `main`). Open its Vercel preview.
+4. `/api/health`: every value `true`. Then test upload, view, edit, delete and chat photos with two accounts.
+5. Only if all pass: migrate and set up the production Neon branch, add Production variables, merge yourself.

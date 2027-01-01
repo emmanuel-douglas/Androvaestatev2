@@ -1,3 +1,12 @@
+2.2.2 (1 January 2027)
+- Security fix: photo keys must match the exact format the app creates (blocks "../" paths).
+
+2.2.1 (1 January 2027)
+- r2.js renamed to storage.js; last Cloudflare code removed.
+- Fixed: an edit could reuse another listing's photo, so deleting one listing could break the other.
+- Storage outages are no longer reported as "upload not found".
+- Tested with stand-in services only.
+
 2.2.0 (31 December 2026)
 - Photo storage moved to Neon Object Storage. One Vercel function (api/router.js).
 - Removed wrangler, wrangler.jsonc, _headers and .dev.vars.example.
