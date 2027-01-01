@@ -3,7 +3,7 @@ import { handler, ApiError } from '../_lib/http.js';
 import { query } from '../_lib/database.js';
 import { requireUser } from '../_lib/clerk.js';
 import { numberId } from '../_lib/validate.js';
-import { getMessageFile } from '../_lib/r2.js';
+import { getMessageFile } from '../_lib/storage.js';
 import { clearedAt } from '../_lib/conversations.js';
 
 export default handler('GET', async (req, res) => {

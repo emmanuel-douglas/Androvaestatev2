@@ -3,7 +3,7 @@ import { handler, ApiError } from '../_lib/http.js';
 import { query, STATUS } from '../_lib/database.js';
 import { requireUser } from '../_lib/clerk.js';
 import { body, textId } from '../_lib/validate.js';
-import { readImage, putImage, deleteImages } from '../_lib/r2.js';
+import { readImage, putImage, deleteImages } from '../_lib/storage.js';
 import { memberConversation } from '../_lib/conversations.js';
 
 async function assertNotBlocked(a, b) {
