@@ -1,4 +1,4 @@
-// Transactional email through Resend's HTTP API (no SDK needed in Workers).
+// Transactional email through Resend's HTTP API (no SDK needed).
 export async function sendEmail({ to, subject, lines }) {
   const { RESEND_API_KEY, RESEND_FROM_EMAIL, APP_URL } = process.env;
   if (!RESEND_API_KEY || !RESEND_FROM_EMAIL || !to) return false;

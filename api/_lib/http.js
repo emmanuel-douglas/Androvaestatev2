@@ -15,7 +15,7 @@ export function handler(method, fn) {
       if (!res.writableEnded) res.status(method === 'POST' ? 201 : 200).json({ success: true, data: data ?? {} });
     } catch (error) {
       const known = error instanceof ApiError;
-      if (!known) console.error(error); // details stay in the Worker logs
+      if (!known) console.error(error); // details stay in the Vercel function logs
       res.status(known ? error.status : 500)
         .json({ success: false, error: known ? error.message : 'Something went wrong. Please try again.' });
     }
